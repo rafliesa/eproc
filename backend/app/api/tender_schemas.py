@@ -40,6 +40,10 @@ class TenderRead(TenderData):
 class TenderSource(BaseModel):
     id: str
     url: str
+    checked_at: AwareDatetime | None = None
+    check_status: CheckStatus | None = None
+    check_reason: str | None = None
+    is_sample: bool = False
 
 
 class TenderList(BaseModel):

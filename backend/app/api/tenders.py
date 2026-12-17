@@ -1,7 +1,10 @@
+from datetime import datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 from app.api.sources import STORAGE_RESPONSE
 from app.api.tender_schemas import (
@@ -10,7 +13,9 @@ from app.api.tender_schemas import (
     TenderList,
     TenderQuery,
 )
+from app.db import get_engine
 from app.modules.tender_types import TenderData
+from app.modules.tenders import fetch_tender, search_tenders, utc_now
 
 router = APIRouter(prefix="/api/tenders", tags=["Tender"])
 
@@ -31,11 +36,15 @@ NOT_FOUND_RESPONSE = {
     "content": {"application/json": {"example": TENDER_NOT_FOUND}},
 }
 
+EXAMPLE_CHECKED_AT = "2026-12-17T04:00:00Z"
 EXAMPLE_SOURCE = {
     "id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
     "url": "https://example.org/pengadaan",
+    "checked_at": EXAMPLE_CHECKED_AT,
+    "check_status": "complete",
+    "check_reason": None,
+    "is_sample": True,
 }
-EXAMPLE_CHECKED_AT = "2026-12-17T04:00:00Z"
 EXAMPLE_PACKAGE = TenderData(
     code="A-17",
     title="Pengadaan peralatan laboratorium",
@@ -133,7 +142,13 @@ EXAMPLE_DETAIL = {
                                 **EXAMPLE_LIST,
                                 "items": [EXAMPLE_LOCKED],
                                 "total": 1,
-                                "sources": [EXAMPLE_SOURCE],
+                                "sources": [
+                                    {
+                                        **EXAMPLE_SOURCE,
+                                        "check_status": EXAMPLE_LOCKED["check_status"],
+                                        "check_reason": EXAMPLE_LOCKED["check_reason"],
+                                    }
+                                ],
                             }
                         },
                         "kosong": {
@@ -152,8 +167,20 @@ EXAMPLE_DETAIL = {
         503: STORAGE_RESPONSE,
     },
 )
-def list_tenders(query: Annotated[TenderQuery, Query()]) -> TenderList:
-    raise HTTPException(status_code=501)
+def list_tenders(
+    query: Annotated[TenderQuery, Query()],
+    now: Annotated[datetime, Depends(utc_now)],
+) -> TenderList | JSONResponse:
+    if (
+        query.min_hps is not None
+        and query.max_hps is not None
+        and query.min_hps > query.max_hps
+    ):
+        return JSONResponse(status_code=422, content=INVALID_QUERY)
+    with Session(
+        get_engine().execution_options(isolation_level="REPEATABLE READ")
+    ) as session:
+        return search_tenders(session, query, now)
 
 
 @router.get(
@@ -166,5 +193,13 @@ def list_tenders(query: Annotated[TenderQuery, Query()]) -> TenderList:
         503: STORAGE_RESPONSE,
     },
 )
-def get_tender(id: UUID) -> TenderDetail:
-    raise HTTPException(status_code=501)
+def get_tender(
+    id: UUID, now: Annotated[datetime, Depends(utc_now)]
+) -> TenderDetail | JSONResponse:
+    with Session(
+        get_engine().execution_options(isolation_level="REPEATABLE READ")
+    ) as session:
+        tender = fetch_tender(session, str(id), now)
+    if tender is None:
+        return JSONResponse(status_code=404, content=TENDER_NOT_FOUND)
+    return tender

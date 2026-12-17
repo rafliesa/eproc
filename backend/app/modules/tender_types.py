@@ -1,7 +1,16 @@
-from datetime import date
+import re
+from datetime import date, datetime
 from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, Field, field_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    TypeAdapter,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+    field_validator,
+)
 
 from app.modules.sources import validate_url
 
@@ -9,8 +18,27 @@ CheckStatus = Literal["complete", "partial", "failed", "access_required"]
 DetailStatus = Literal["available", "access_required", "unavailable"]
 RegistrationStatus = Literal["open", "closed", "cancelled", "upcoming", "unknown"]
 TenderSort = Literal["deadline", "newest", "hps_desc", "title"]
-PortalDate = date | AwareDatetime
 Rupiah = Annotated[int, Field(strict=True, ge=0)]
+ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+ISO_DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]")
+AWARE_DATETIME = TypeAdapter(AwareDatetime)
+
+
+def parse_portal_date(
+    value: object, _handler: ValidatorFunctionWrapHandler
+) -> date | datetime:
+    if isinstance(value, datetime) or (
+        isinstance(value, str) and ISO_DATETIME.match(value)
+    ):
+        return AWARE_DATETIME.validate_python(value)
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str) and ISO_DATE.fullmatch(value):
+        return date.fromisoformat(value)
+    raise ValueError("Gunakan tanggal ISO atau waktu dengan zona.")
+
+
+PortalDate = Annotated[date | AwareDatetime, WrapValidator(parse_portal_date)]
 
 
 class TenderData(BaseModel):

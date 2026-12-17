@@ -436,7 +436,10 @@
                       "sources": [
                         {
                           "id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
-                          "url": "https://example.org/pengadaan"
+                          "url": "https://example.org/pengadaan",
+                          "checked_at": "2026-12-17T04:00:00Z",
+                          "check_status": "complete",
+                          "is_sample": true
                         }
                       ]
                     }
@@ -473,7 +476,11 @@
                       "sources": [
                         {
                           "id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
-                          "url": "https://example.org/pengadaan"
+                          "url": "https://example.org/pengadaan",
+                          "checked_at": "2026-12-17T04:00:00Z",
+                          "check_status": "partial",
+                          "check_reason": "Detail memerlukan akses vendor.",
+                          "is_sample": true
                         }
                       ]
                     }
@@ -1538,6 +1545,51 @@
           "url": {
             "type": "string",
             "title": "Url"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "check_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "complete",
+                  "partial",
+                  "failed",
+                  "access_required"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Status"
+          },
+          "check_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Reason"
+          },
+          "is_sample": {
+            "type": "boolean",
+            "title": "Is Sample",
+            "default": false
           }
         },
         "type": "object",
