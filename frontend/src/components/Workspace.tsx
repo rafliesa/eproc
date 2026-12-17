@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   Globe2,
   Link2,
+  LogOut,
   Menu,
   Moon,
   PanelLeft,
@@ -15,6 +16,7 @@ import {
   BriefcaseBusiness,
   X,
 } from "lucide-react";
+import { signOut } from "@/features/session/api";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 const sections = [
@@ -116,6 +118,7 @@ export function Workspace({ children, counts }: Props) {
     () => localStorage.getItem("sidebar") === "compact",
   );
   const [open, setOpen] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const theme = dark ? "Gunakan tema terang" : "Gunakan tema gelap";
   const nav = (
     <div className="nav-body">
@@ -221,8 +224,23 @@ export function Workspace({ children, counts }: Props) {
           >
             {dark ? <Sun /> : <Moon />}
           </button>
+          <button
+            className="icon"
+            title="Keluar"
+            aria-label="Keluar"
+            onClick={() => signOut().catch(() => setSignOutFailed(true))}
+          >
+            <LogOut />
+          </button>
         </header>
-        <main>{children}</main>
+        <main>
+          {signOutFailed && (
+            <div className="notice warning" role="alert">
+              Belum berhasil keluar. Coba lagi.
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );

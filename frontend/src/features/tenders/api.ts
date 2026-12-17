@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { apiFetch } from "@/lib/http";
 import { sourceUrlSchema } from "../sources/api";
 
 const text = z.string().nullish();
@@ -85,7 +86,7 @@ export type TenderDetail = z.infer<typeof detail>;
 export type TenderList = z.infer<typeof list>;
 
 async function read<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-  const result = await fetch(path).catch(() => null);
+  const result = await apiFetch(path).catch(() => null);
   if (result?.status === 404) throw new Error("Tender tidak ditemukan.");
   if (result?.status === 422)
     throw new Error("Filter tidak valid. Periksa kembali nilai pencarian.");

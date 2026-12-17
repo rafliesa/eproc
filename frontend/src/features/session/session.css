@@ -1,0 +1,36 @@
+.session-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--rail);
+  color: var(--muted);
+}
+.session-card {
+  width: min(390px, 100%);
+  margin: 0;
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.session-card .brand {
+  height: auto;
+  padding: 0;
+  margin-bottom: 26px;
+  color: var(--ink);
+}
+.session-card h1 {
+  color: var(--ink);
+  margin-bottom: 5px;
+}
+.session-card label {
+  color: var(--ink);
+}
+.session-card button {
+  margin-top: 20px;
+}
+.session-card .primary {
+  width: 100%;
+}

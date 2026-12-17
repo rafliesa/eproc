@@ -5,6 +5,148 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/session": {
+      "get": {
+        "tags": [
+          "Akses"
+        ],
+        "summary": "Read Session",
+        "operationId": "read_session_api_session_get",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Akses"
+        ],
+        "summary": "Sign In",
+        "operationId": "sign_in_api_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Kata sandi salah",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "invalid_credentials",
+                    "message": "Kata sandi tidak sesuai."
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Kata sandi belum dibuat",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "password_not_set",
+                    "message": "Kata sandi belum dibuat. Jalankan make password di server."
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Percobaan dibatasi",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "too_many_attempts",
+                    "message": "Terlalu banyak percobaan. Coba lagi dalam 5 menit."
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Akses"
+        ],
+        "summary": "Sign Out",
+        "operationId": "sign_out_api_session_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sources/import": {
       "post": {
         "tags": [
@@ -58,6 +200,22 @@
               }
             }
           },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                }
+              }
+            }
+          },
           "503": {
             "description": "Penyimpanan tidak tersedia",
             "content": {
@@ -70,6 +228,16 @@
                     "code": "storage_unavailable",
                     "message": "Penyimpanan sementara tidak tersedia."
                   }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -119,6 +287,22 @@
               }
             }
           },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                }
+              }
+            }
+          },
           "503": {
             "description": "Penyimpanan tidak tersedia",
             "content": {
@@ -131,6 +315,16 @@
                     "code": "storage_unavailable",
                     "message": "Penyimpanan sementara tidak tersedia."
                   }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -169,6 +363,22 @@
                 "example": {
                   "id": "s1",
                   "url": "https://example.org/pengadaan?tahun=2026#/daftar"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
                 }
               }
             }
@@ -506,6 +716,22 @@
               }
             }
           },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          },
           "422": {
             "description": "Parameter tidak valid",
             "content": {
@@ -644,6 +870,22 @@
               }
             }
           },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Tender tidak ditemukan",
             "content": {
@@ -698,6 +940,36 @@
   },
   "components": {
     "schemas": {
+      "AccessErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "AccessErrorDetail"
+      },
+      "AccessErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/AccessErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "AccessErrorResponse"
+      },
       "ErrorDetail": {
         "properties": {
           "code": {
@@ -731,6 +1003,19 @@
           "error"
         ],
         "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
       },
       "ImportResult": {
         "properties": {
@@ -788,6 +1073,24 @@
           "code"
         ],
         "title": "ImportRowError"
+      },
+      "LoginInput": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 1024,
+            "minLength": 1,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "LoginInput"
       },
       "PortalLink": {
         "properties": {
@@ -2057,6 +2360,46 @@
           "observed_at"
         ],
         "title": "TenderVersionRead"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
       }
     }
   }

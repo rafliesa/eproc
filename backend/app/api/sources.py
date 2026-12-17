@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Response
+from fastapi import APIRouter, Body, Depends, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
@@ -14,11 +14,17 @@ from app.api.schemas import (
     SourceListItem,
     SourceRead,
 )
+from app.api.session import AUTH_RESPONSE, require_login
 from app.db import get_engine
 from app.models import Source, SourceSchedule, TenderCheck, TenderObservation
 from app.modules.sources import read_workbook, save_source, validate_url
 
-router = APIRouter(prefix="/api/sources", tags=["Sumber"])
+router = APIRouter(
+    prefix="/api/sources",
+    tags=["Sumber"],
+    dependencies=[Depends(require_login)],
+    responses=AUTH_RESPONSE,
+)
 
 SOURCE = {
     "id": "s1",

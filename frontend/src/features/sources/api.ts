@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { apiFetch } from "@/lib/http";
 
 const invalidUrlMessage = "Masukkan URL sumber HTTP atau HTTPS yang valid.";
 
@@ -93,7 +94,7 @@ async function request<T>(
 ): Promise<{ data: T; status: number }> {
   let response: Response;
   try {
-    response = await fetch(path, init);
+    response = await apiFetch(path, init);
   } catch {
     throw new SourceApiError("request_failed");
   }

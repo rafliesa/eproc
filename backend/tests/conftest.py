@@ -9,8 +9,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.api import sources, tenders
+from app.api import session, sources, tenders
 from app.main import app
+from app.modules.auth import LoginLimiter
 
 BACKEND = Path(__file__).resolve().parents[1]
 
@@ -38,8 +39,8 @@ def database(monkeypatch):
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
             command.check(config)
-        monkeypatch.setattr(sources, "get_engine", lambda: engine)
-        monkeypatch.setattr(tenders, "get_engine", lambda: engine)
+        for module in (session, sources, tenders):
+            monkeypatch.setattr(module, "get_engine", lambda: engine)
         yield engine
     finally:
         engine.dispose()
@@ -50,5 +51,19 @@ def database(monkeypatch):
 
 @pytest.fixture
 def client():
-    with TestClient(app) as client:
+    """Sign in without a password. Authentication has its own tests."""
+    app.dependency_overrides[session.require_login] = lambda: None
+    try:
+        with TestClient(app) as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def anonymous(monkeypatch):
+    monkeypatch.setattr(session, "limiter", LoginLimiter())
+    monkeypatch.setenv("COOKIE_SECURE", "true")
+    # Secure cookies need an HTTPS origin in the test client's cookie jar.
+    with TestClient(app, base_url="https://testserver") as client:
         yield client

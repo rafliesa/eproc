@@ -59,6 +59,21 @@ class SourceSchedule(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class AppAccount(Base):
+    __tablename__ = "app_account"
+    __table_args__ = (CheckConstraint("id = 1", name="ck_app_account_single"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=False)
+    password_hash: Mapped[str] = mapped_column(Text)
+
+
+class AppSession(Base):
+    __tablename__ = "app_sessions"
+
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Tender(Base):
     __tablename__ = "tenders"
     __table_args__ = (

@@ -64,6 +64,10 @@ def local_app(browser):
     context = browser.new_context(service_workers="block")
     try:
         context.route("**/*", stay_local)
+        response = context.request.post(
+            f"{base_url}/api/session", data={"password": os.environ["E2E_PASSWORD"]}
+        )
+        assert response.status == 204
         yield context.new_page(), base_url
     finally:
         context.close()

@@ -10,10 +10,13 @@ Gunakan Bash, GNU Make, Docker dengan Compose yang mendukung `!override`, Python
 
 ```sh
 make setup
+make password
 make dev
 ```
 
-Buka [aplikasi lokal](http://127.0.0.1:5173/). Pilih **Impor Excel** untuk membaca [Data.xlsx](Data/Data.xlsx) di server. Pada basis data kosong, hasilnya 54 sumber dan satu galat di sel B34. Impor kedua mempertahankan semua sumber dan melaporkan sel yang sama. **Tambah URL** menyimpan sumber manual atau menyorot sumber yang sudah ada. **Buka tautan** dengan mengeklik nama portal hanya bila ingin mengunjungi situs tersebut.
+`make password` meminta kata sandi minimal 12 karakter untuk satu pengguna internal. Jalankan lagi untuk menggantinya dan mengeluarkan semua browser yang masih masuk.
+
+Buka [aplikasi lokal](http://127.0.0.1:5173/) lalu masuk. Pilih **Impor Excel** untuk membaca [Data.xlsx](Data/Data.xlsx) di server. Pada basis data kosong, hasilnya 54 sumber dan satu galat di sel B34. Impor kedua mempertahankan semua sumber dan melaporkan sel yang sama. **Tambah URL** menyimpan sumber manual atau menyorot sumber yang sudah ada. **Buka tautan** dengan mengeklik nama portal hanya bila ingin mengunjungi situs tersebut.
 
 ### Mencoba pencarian tender
 
@@ -29,7 +32,7 @@ Sumber baru langsung masuk antrean. Pemeriksaan berikutnya berjalan tiap enam ja
 
 ### Konfigurasi dan penghentian
 
-Penyiapan awal memasang dependensi dari lockfile, menjalankan PostgreSQL lokal dan menerapkan migrasi. Gunakan konfigurasi bawaan [contoh lingkungan](.env.example) untuk pengembangan lokal. Salin ke `.env` bila perlu penyesuaian. Pastikan `DATABASE_URL` mengarah ke basis data pengembangan sebelum menjalankan migrasi. Gunakan hanya pada perangkat tepercaya dan pertahankan alamat loopback selama autentikasi belum tersedia.
+Penyiapan awal memasang dependensi dari lockfile, menjalankan PostgreSQL lokal dan menerapkan migrasi. Gunakan konfigurasi bawaan [contoh lingkungan](.env.example) untuk pengembangan lokal. Salin ke `.env` bila perlu penyesuaian. Pastikan `DATABASE_URL` mengarah ke basis data pengembangan sebelum menjalankan migrasi. Gunakan hanya pada perangkat tepercaya dan pertahankan alamat loopback. `COOKIE_SECURE=false` hanya untuk pengembangan tanpa HTTPS.
 
 Tekan Ctrl+C untuk menghentikan web dan API. Jalankan `docker compose stop postgres` untuk menghentikan basis data sambil mempertahankan data. Jalankan kembali `make setup` lalu `make dev` untuk memulai lagi.
 

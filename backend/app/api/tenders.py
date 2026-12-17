@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.api.session import AUTH_RESPONSE, require_login
 from app.api.sources import STORAGE_RESPONSE
 from app.api.tender_schemas import (
     TenderDetail,
@@ -17,7 +18,12 @@ from app.db import get_engine
 from app.modules.tender_types import TenderData
 from app.modules.tenders import fetch_tender, search_tenders, utc_now
 
-router = APIRouter(prefix="/api/tenders", tags=["Tender"])
+router = APIRouter(
+    prefix="/api/tenders",
+    tags=["Tender"],
+    dependencies=[Depends(require_login)],
+    responses=AUTH_RESPONSE,
+)
 
 INVALID_QUERY = {
     "error": {"code": "invalid_query", "message": "Parameter tender tidak valid."}
