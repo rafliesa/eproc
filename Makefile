@@ -1,7 +1,7 @@
 ENV_FILE ?= $(or $(wildcard .env),.env.example)
 local_env_file = $(abspath $(ENV_FILE))
 
-.PHONY: demo setup dev lint test build e2e
+.PHONY: demo worker scheduler setup dev lint test build e2e
 
 setup:
 	cd backend && uv sync --locked
@@ -28,3 +28,9 @@ e2e: build
 
 demo:
 	cd backend && uv run --locked --env-file "$(local_env_file)" python -m app.demo
+
+worker:
+	cd backend && uv run --locked --env-file "$(local_env_file)" python -m app.worker
+
+scheduler:
+	cd backend && uv run --locked --env-file "$(local_env_file)" python -m app.scheduler
