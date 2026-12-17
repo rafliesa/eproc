@@ -55,7 +55,16 @@ def local_app():
         "google-chrome"
     )
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(executable_path=executable)
+        # Browser background services can bypass page routes. Disable external
+        # name resolution as well as blocking external requests in the context.
+        browser = playwright.chromium.launch(
+            executable_path=executable,
+            args=[
+                "--no-proxy-server",
+                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1, EXCLUDE [::1]",
+                "--disable-quic",
+            ],
+        )
         context = browser.new_context(service_workers="block")
         context.route("**/*", stay_local)
         yield context.new_page(), base_url
