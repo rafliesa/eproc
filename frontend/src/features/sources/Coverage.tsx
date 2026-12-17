@@ -12,6 +12,7 @@ import {
 import { Link } from "react-router-dom";
 import { dateLabel } from "../tenders/format";
 import type { Source } from "./api";
+import { VendorAccess } from "./VendorAccess";
 import "./coverage.css";
 
 const statuses = {
@@ -43,7 +44,7 @@ const statuses = {
   access_required: [
     "Perlu akun",
     LockKeyhole,
-    "Buka portal resmi untuk memeriksa persyaratan akses.",
+    "Masuk di portal resmi lalu hubungkan sesinya di bawah.",
   ],
   unscheduled: [
     "Tanpa jadwal",
@@ -93,6 +94,9 @@ export function Coverage({ source }: { source: Source }) {
                 {report.pages} halaman · {report.package_count} paket
               </strong>
             )}
+            {report.locked_count > 0 && (
+              <p>{report.locked_count} detail paket memerlukan akun.</p>
+            )}
             {report.reason && <p>{report.reason}</p>}
             <p>{hint}</p>
           </div>
@@ -134,6 +138,11 @@ export function Coverage({ source }: { source: Source }) {
             {report.resume_url &&
               external(report.resume_url, "Halaman belum selesai")}
           </div>
+          {(source.access ||
+            report.locked_count > 0 ||
+            report.status === "access_required") && (
+            <VendorAccess source={source} />
+          )}
           <Link
             className="primary"
             to={"/tenders?source_id=" + encodeURIComponent(source.id)}

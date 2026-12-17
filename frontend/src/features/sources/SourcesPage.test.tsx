@@ -134,3 +134,65 @@ it("shows coverage, previous success and actionable official links for a partial
   await user.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
+
+it("connects, reports an ended session and disconnects a vendor account", async () => {
+  const coverage = {
+    status: "partial",
+    checked_at: "2026-12-17T06:00:00Z",
+    last_success_at: null,
+    next_check_at: null,
+    pages: 1,
+    package_count: 3,
+    locked_count: 2,
+    list_url: null,
+    resume_url: null,
+    reason: null,
+  };
+  const list = (status?: string) =>
+    Response.json({
+      items: [
+        {
+          ...source,
+          coverage,
+          access: status
+            ? {
+                status,
+                connected_at: "2026-12-17T06:00:00Z",
+                expires_at: "2026-12-24T06:00:00Z",
+              }
+            : null,
+        },
+      ],
+    });
+  const { user, request } = openPage(
+    list(),
+    Response.json({ error: { code: "invalid_access" } }, { status: 422 }),
+    Response.json({}),
+    list("expired"),
+    new Response(null, { status: 204 }),
+    list(),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Sebagian · example.org" }),
+  );
+  expect(screen.getByText("2 detail paket memerlukan akun.")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Hubungkan akun" }));
+  const input = screen.getByLabelText("Cookie sesi portal");
+  expect(input).toHaveAttribute("type", "password");
+  await user.type(input, "salah{Enter}");
+  expect(await screen.findByRole("alert")).toHaveTextContent("tidak valid");
+  await user.clear(input);
+  await user.type(input, "sid=1{Enter}");
+  expect(await screen.findByText("Sesi berakhir")).toBeVisible();
+  expect(request).toHaveBeenNthCalledWith(
+    3,
+    "/api/sources/original/access",
+    expect.objectContaining({
+      method: "PUT",
+      body: JSON.stringify({ cookie: "sid=1" }),
+    }),
+  );
+  expect(screen.queryByLabelText("Cookie sesi portal")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Putuskan akun" }));
+  expect(await screen.findByText("Akun vendor")).toBeVisible();
+});

@@ -116,7 +116,7 @@ def test_u01_u02_import_dan_tambah_sumber(local_app):
 
     duplicate_url = expected_urls[19]
     assert submit_source(page, duplicate_url, status=200) == {
-        key: value for key, value in by_number[19].items() if key != "coverage"
+        key: by_number[19][key] for key in ("id", "source_number", "url")
     }
     expect(page.get_by_text("sudah terdaftar")).to_be_visible()
     expect_source_link(page, duplicate_url)
@@ -136,5 +136,6 @@ def test_u01_u02_import_dan_tambah_sumber(local_app):
     stored = {source["id"]: source for source in read_sources(page)}
     added = stored.pop(manual["id"])
     assert added.pop("coverage")["status"] == "queued"
+    assert added.pop("access") is None
     assert added == manual
     assert stored == by_id

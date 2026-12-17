@@ -154,6 +154,15 @@ function Info({ tender: t }: { tender: TenderDetail }) {
             <p>
               {t.check_reason} Data terakhir yang tersedia tetap ditampilkan.
             </p>
+            {(t.detail_status === "access_required" ||
+              t.check_status === "access_required") && (
+              <Link
+                className="notice-link"
+                to={"/?" + new URLSearchParams({ q: t.source_url })}
+              >
+                Atur akun di halaman Sumber
+              </Link>
+            )}
           </div>
         </div>
       )}

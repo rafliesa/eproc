@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   CheckCircle2,
@@ -19,7 +19,8 @@ const SourceTable = lazy(() => import("./SourceTable"));
 export function SourcesPage() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [term, setTerm] = useState("");
+  const [params] = useSearchParams();
+  const [term, setTerm] = useState(params.get("q") ?? "");
   const [saved, setSaved] = useState<{ source: Source; created: boolean }>();
   const query = useQuery({
     queryKey: ["sources"],

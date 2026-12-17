@@ -38,11 +38,19 @@ const coverageSchema = z.object({
   reason: z.string().nullable(),
   pages: z.int().nonnegative(),
   package_count: z.int().nonnegative(),
+  locked_count: z.int().nonnegative().default(0),
   list_url: sourceUrlSchema.nullable(),
   resume_url: sourceUrlSchema.nullable(),
 });
 
+const accessSchema = z.object({
+  status: z.enum(["connected", "expired", "verification_required"]),
+  connected_at: z.string(),
+  expires_at: z.string(),
+});
+
 const sourceSchema = z.object({
+  access: accessSchema.nullish(),
   coverage: coverageSchema.optional(),
   id: z.string().min(1),
   url: sourceUrlSchema,
@@ -155,4 +163,43 @@ export async function addSource(
     },
   );
   return { source: data, created: status === 201 };
+}
+
+const accessErrors: Record<string, string> = {
+  invalid_access: "Cookie sesi tidak valid. Salin seluruh nilai header Cookie.",
+  insecure_portal: "Akun hanya dapat dihubungkan ke portal HTTPS.",
+  vault_unavailable:
+    "Penyimpanan sesi belum dikonfigurasi. Tetapkan PORTAL_SESSION_KEY di server.",
+};
+
+async function changeAccess(id: string, init: RequestInit, failure: string) {
+  const response = await apiFetch(
+    `/api/sources/${encodeURIComponent(id)}/access`,
+    init,
+  ).catch(() => undefined);
+  if (response?.ok) return;
+  const error = errorResponseSchema.safeParse(
+    await response?.json().catch(() => undefined),
+  );
+  throw new Error(accessErrors[error.data?.error.code ?? ""] ?? failure);
+}
+
+export function connectAccess(id: string, cookie: string) {
+  return changeAccess(
+    id,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cookie }),
+    },
+    "Akun belum terhubung. Coba lagi.",
+  );
+}
+
+export function disconnectAccess(id: string) {
+  return changeAccess(
+    id,
+    { method: "DELETE" },
+    "Akun belum terputus. Coba lagi.",
+  );
 }

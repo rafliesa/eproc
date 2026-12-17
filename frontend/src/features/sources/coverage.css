@@ -73,3 +73,34 @@
   align-items: center;
   gap: 8px;
 }
+.vendor-access {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  margin-bottom: 20px;
+}
+.vendor-access h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 4px;
+}
+.vendor-access ol {
+  list-style: decimal;
+  padding-left: 18px;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.vendor-access .actions {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.vendor-access .actions .primary {
+  width: auto;
+}
+.vendor-access .vendor-error {
+  color: var(--danger);
+  margin-top: 8px;
+}
