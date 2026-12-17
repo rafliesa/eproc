@@ -1,0 +1,342 @@
+"""Read static, public tender tables and their detail pages."""
+
+import re
+from collections.abc import Callable, Iterator
+from datetime import UTC, date, datetime, timedelta, timezone
+from urllib.parse import urljoin, urlsplit
+
+from selectolax.lexbor import LexborHTMLParser, LexborNode
+
+from app.modules.sources import validate_url
+from app.modules.tender_types import CheckResult, TenderData
+
+LABELS = {
+    "code": ("kode", "kode tender", "kode lelang", "kode paket", "id paket"),
+    "title": ("nama paket", "nama tender", "nama lelang", "judul paket", "judul"),
+    "organizer": ("instansi", "penyelenggara", "satuan kerja", "unit kerja"),
+    "location": ("lokasi", "lokasi pekerjaan"),
+    "category": ("kategori", "jenis pengadaan"),
+    "description": ("uraian", "uraian pekerjaan", "deskripsi", "lingkup pekerjaan"),
+    "method": ("metode", "metode pengadaan", "metode pemilihan"),
+    "requirements": ("persyaratan", "syarat", "syarat kualifikasi", "kualifikasi"),
+    "source_status": ("status", "status tender", "tahap", "tahap tender", "tahapan"),
+    "official_url": ("detail", "tautan", "tautan resmi"),
+    "hps": ("hps", "nilai hps", "nilai total hps", "total hps"),
+    "budget": ("pagu", "nilai pagu", "nilai pagu paket", "pagu anggaran"),
+    "registration_start": (
+        "awal pendaftaran",
+        "mulai pendaftaran",
+        "pembukaan pendaftaran",
+    ),
+    "registration_end": (
+        "akhir pendaftaran",
+        "batas pendaftaran",
+        "penutupan pendaftaran",
+    ),
+    "offer_end": ("batas penawaran", "akhir penawaran", "batas pemasukan penawaran"),
+    "published_at": ("tanggal pengumuman", "tanggal publikasi", "tanggal tayang"),
+}
+FIELDS = {label: field for field, labels in LABELS.items() for label in labels}
+DATE_FIELDS = {"registration_start", "registration_end", "offer_end", "published_at"}
+MONEY_FIELDS = {"hps", "budget"}
+MISSING = {"", "-", "–", "—", "n/a", "tidak tersedia", "belum tersedia"}
+EMPTY = {
+    "tidak ada data",
+    "tidak ada paket",
+    "tidak ada tender",
+    "belum ada paket",
+    "no data available in table",
+    "no matching records found",
+}
+ACCESS = {
+    "akses ditolak",
+    "authentication required",
+    "masuk sebagai penyedia",
+    "perlu akun",
+    "silakan login",
+    "silakan masuk",
+    "sesi kedaluwarsa",
+    "session expired",
+}
+MONTHS = {
+    name: month
+    for month, name in enumerate(
+        "januari februari maret april mei juni juli agustus september oktober november desember".split(),
+        start=1,
+    )
+}
+MONTHS.update({name[:3]: month for name, month in MONTHS.items()})
+ZONES = {"wib": 7, "wita": 8, "wit": 9}
+RUPIAH = re.compile(
+    r"(?:rp\.?\s*|idr\s*)?([0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,00?)?", re.I
+)
+PORTAL_DATE = re.compile(
+    r"([0-9]{1,2})[ /-]([0-9]{1,2}|[a-z]+)[ /-]([0-9]{4})"
+    r"(?:\s+([0-9]{1,2})[.:]([0-9]{2})(?::([0-9]{2}))?\s*(wib|wita|wit))?",
+    re.I,
+)
+
+
+class DetailAccessRequired(Exception):
+    """A detail response requires authorized portal access."""
+
+
+def _document(html: str) -> LexborHTMLParser:
+    document = LexborHTMLParser(html)
+    for node in document.css(
+        "script, style, template, noscript, [hidden], [aria-hidden='true']"
+    ):
+        node.decompose()
+    return document
+
+
+def _text(node: LexborNode) -> str:
+    return " ".join(node.text(separator=" ", strip=True).split())
+
+
+def _normalized(text: str) -> str:
+    return text.casefold().rstrip(" :.!")
+
+
+def _access_required(document: LexborHTMLParser) -> bool:
+    return bool(document.css_first("form input[type='password']")) or any(
+        _normalized(_text(node)) in ACCESS
+        for node in document.css("title, h1, h2, [role='alert']")
+    )
+
+
+def _rows(table: LexborNode) -> Iterator[list[LexborNode]]:
+    for row in table.css("tr"):
+        parent = row.parent
+        if parent.tag in {"thead", "tbody", "tfoot"}:
+            parent = parent.parent
+        if parent == table and row.parent.tag != "tfoot":
+            yield [cell for cell in row.iter() if cell.tag in {"th", "td"}]
+
+
+def _headers(cells: list[LexborNode]) -> dict[str, tuple[int, str]]:
+    return {
+        FIELDS[label]: (index, original)
+        for index, cell in enumerate(cells)
+        if (label := _normalized(original := _text(cell))) in FIELDS
+    }
+
+
+def _table(
+    document: LexborHTMLParser,
+) -> tuple[dict[str, tuple[int, str]], Iterator[list[LexborNode]]] | None:
+    for table in document.css("table"):
+        rows = _rows(table)
+        for cells in rows:
+            headers = _headers(cells)
+            if "title" in headers and len(headers) > 1:
+                return headers, rows
+    return None
+
+
+def _origin(url: str) -> tuple[str, str, int]:
+    parts = urlsplit(url)
+    hostname = parts.hostname.encode("idna").decode("ascii").lower()
+    default_port = 443 if parts.scheme == "https" else 80
+    return parts.scheme, hostname, parts.port or default_port
+
+
+def _detail_url(list_url: str, cells: list[LexborNode]) -> str | None:
+    for cell in cells:
+        for link in cell.css("a[href]"):
+            href = link.attributes["href"]
+            if not href or not href.strip() or href.lstrip().startswith("#"):
+                continue
+            if any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in href):
+                continue
+            try:
+                url = validate_url(urljoin(list_url, href.strip())).original
+                if _origin(url) == _origin(list_url) and url != list_url:
+                    return url
+            except ValueError:
+                continue
+    return None
+
+
+def _date(raw: str) -> date | datetime | None:
+    try:
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", raw):
+            return date.fromisoformat(raw)
+        if re.match(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]", raw):
+            suffix = re.search(r"\s+(wib|wita|wit)$", raw, re.I)
+            if suffix:
+                local = datetime.fromisoformat(raw[: suffix.start()])
+                if local.tzinfo is None:
+                    zone = timezone(timedelta(hours=ZONES[suffix[1].lower()]))
+                    return local.replace(tzinfo=zone).astimezone(UTC)
+                return None
+            value = datetime.fromisoformat(raw)
+            return value.astimezone(UTC) if value.tzinfo is not None else None
+
+        weekdays = r"^(?:senin|selasa|rabu|kamis|jumat|jum'at|sabtu|minggu),?\s+"
+        raw = re.sub(weekdays, "", raw, flags=re.I)
+        match = PORTAL_DATE.fullmatch(raw)
+        if match:
+            day, raw_month, year, hour, minute, second, zone_name = match.groups()
+            month = int(raw_month) if raw_month.isdigit() else MONTHS[raw_month.lower()]
+            if hour is None:
+                return date(int(year), month, int(day))
+            zone = timezone(timedelta(hours=ZONES[zone_name.lower()]))
+            return datetime(
+                int(year),
+                month,
+                int(day),
+                int(hour),
+                int(minute),
+                int(second or 0),
+                tzinfo=zone,
+            ).astimezone(UTC)
+    except (OverflowError, ValueError, KeyError):
+        return None
+    return None
+
+
+def _values(
+    fields: dict[str, tuple[str, str]], source: str, evidence: dict[str, str]
+) -> tuple[dict, bool]:
+    values = {}
+    malformed = False
+    for field, (label, raw) in fields.items():
+        if field == "official_url" or _normalized(raw) in MISSING:
+            continue
+        if field in MONEY_FIELDS:
+            amount = RUPIAH.fullmatch(raw)
+            digits = amount[1].replace(".", "").lstrip("0") if amount else None
+            value = (
+                int(digits or "0") if digits is not None and len(digits) <= 19 else None
+            )
+            if value is not None:
+                values["currency"] = "IDR"
+        elif field in DATE_FIELDS:
+            value = _date(raw)
+        else:
+            value = raw
+        evidence[field] = f"{source} · {label}: {raw}"
+        if value is None:
+            malformed = True
+        else:
+            values[field] = value
+    return values, malformed
+
+
+def _detail_fields(document: LexborHTMLParser) -> dict[str, tuple[str, str]]:
+    fields = {}
+    for label in document.css("tr > :first-child, dt"):
+        cell = label.next
+        if cell is None or cell.tag not in {"td", "dd"}:
+            continue
+        name = _text(label)
+        field = FIELDS.get(_normalized(name))
+        if field and field != "official_url":
+            field = "detail_stage" if field == "source_status" else field
+            fields[field] = (name, _text(cell))
+    return fields
+
+
+def _read_detail(
+    url: str, load_detail: Callable[[str], str], values: dict, evidence: dict[str, str]
+) -> bool:
+    try:
+        document = _document(load_detail(url))
+    except DetailAccessRequired:
+        values["detail_status"] = "access_required"
+        return False
+    except Exception:
+        # The loader is injected, so keep its exception and request details out of evidence.
+        values["detail_status"] = "unavailable"
+        return False
+    if _access_required(document):
+        values["detail_status"] = "access_required"
+        return False
+
+    detail_evidence = {}
+    detail, malformed = _values(_detail_fields(document), "Detail", detail_evidence)
+    if not detail or (
+        values.get("code") and detail.get("code", values["code"]) != values["code"]
+    ):
+        values["detail_status"] = "unavailable"
+        return False
+    values.update(detail, detail_status="available")
+    evidence.update(detail_evidence)
+    return not malformed
+
+
+def parse_table(
+    html: str, list_url: str, load_detail: Callable[[str], str]
+) -> CheckResult:
+    """Check a known list page using a caller-provided same-origin detail loader."""
+    try:
+        list_url = validate_url(list_url).original
+    except ValueError:
+        return CheckResult(status="failed", items=[], reason="URL daftar tidak valid.")
+
+    document = _document(html)
+    selected = _table(document)
+    if selected is None:
+        if _access_required(document):
+            return CheckResult(
+                status="access_required", items=[], reason="Portal meminta akses."
+            )
+        return CheckResult(
+            status="failed", items=[], reason="Struktur tabel tender tidak dikenali."
+        )
+
+    headers, rows = selected
+    last_column = max(index for index, _ in headers.values())
+    items = []
+    empty = False
+    incomplete = False
+    for cells in rows:
+        if not cells:
+            continue
+        if len(cells) == 1 and _normalized(_text(cells[0])) in EMPTY:
+            empty = True
+            continue
+        if last_column >= len(cells) or any(
+            cell.attributes.get("colspan", "1") != "1"
+            or cell.attributes.get("rowspan", "1") != "1"
+            for cell in cells
+        ):
+            incomplete = True
+            continue
+
+        links = [
+            cells[headers[field][0]]
+            for field in ("title", "official_url", "code")
+            if field in headers
+        ]
+        detail_url = _detail_url(list_url, links)
+        fields = {
+            field: (label, _text(cells[index]))
+            for field, (index, label) in headers.items()
+        }
+        evidence = {}
+        values, malformed = _values(fields, "Daftar", evidence)
+        if not values.get("title") or not (values.get("code") or detail_url):
+            incomplete = True
+            continue
+        values.setdefault("source_status", "")
+        values.update(official_url=detail_url or list_url, detail_status="unavailable")
+        evidence["official_url"] = f"Daftar · {values['official_url']}"
+        detail_complete = bool(
+            detail_url and _read_detail(detail_url, load_detail, values, evidence)
+        )
+        incomplete |= malformed or not detail_complete
+        items.append(TenderData(**values, evidence=evidence))
+
+    if not items and (not empty or incomplete):
+        return CheckResult(
+            status="failed", items=[], reason="Daftar tender belum terkonfirmasi."
+        )
+    if incomplete or (items and empty):
+        return CheckResult(
+            status="partial",
+            items=items,
+            reason="Sebagian baris atau detail tender belum terbaca.",
+        )
+    return CheckResult(status="complete", items=items)
