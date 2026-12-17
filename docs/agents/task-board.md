@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Alur kerja](workflow.md) · [Kontrak](contracts.md) · [Tahap proyek](../pengembangan/rencana.md) · [Uji penerimaan](../pengembangan/pengujian.md)
 
-**17 Desember 2026.** Tahap 1 sampai 3 selesai secara lokal. T4-01 sedang berjalan. Batas satu putaran adalah tiga spesialis aktif.
+**17 Desember 2026.** Tahap 1 sampai 4 selesai secara lokal. Tahap 5 sedang berjalan. Batas satu putaran adalah tiga spesialis aktif.
 
 ## Cara membaca dan memperbarui
 
@@ -49,17 +49,17 @@ T1-04 dan T1-05 bisa berjalan bersamaan. Koordinator memeriksa contoh respons se
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T4-01 | Backend · Sol dan koordinator | T3-04 | Login aplikasi internal, referensi sesi vendor, pencabutan dan API status akses | U-11, U-12 | Aktif |
-| T4-02 | Scraper | T4-01 | Sesi terisolasi, hasil publik saat detail terkunci dan penghentian saat verifikasi interaktif | U-11, U-12 | Menunggu |
-| T4-03 | Frontend | T4-01 | Login, informasi bagian terkunci serta tindakan putus dan hubungkan ulang akun | U-11, U-12 | Menunggu |
-| T4-04 | QA | T4-02, T4-03 | Uji anonim, sesi kedaluwarsa dan isolasi dua portal simulasi. Laporkan akses nyata secara terpisah | U-11, U-12 | Menunggu |
+| T4-01 | Backend · koordinator | T3-04 | Login aplikasi internal, referensi sesi vendor, pencabutan dan API status akses | U-11, U-12 | [Selesai](../pengembangan/serah-terima.md) |
+| T4-02 | Scraper · koordinator | T4-01 | Sesi terisolasi, hasil publik saat detail terkunci dan penghentian saat verifikasi interaktif | U-11, U-12 | [Selesai](../pengembangan/serah-terima.md) |
+| T4-03 | Frontend · koordinator | T4-01 | Login, informasi bagian terkunci serta tindakan putus dan hubungkan ulang akun | U-11, U-12 | [Selesai](../pengembangan/serah-terima.md) |
+| T4-04 | QA · koordinator | T4-02, T4-03 | Uji anonim, sesi kedaluwarsa dan isolasi dua portal simulasi. Laporkan akses nyata secara terpisah | U-11, U-12 | [Selesai](../pengembangan/serah-terima.md) |
 
 ## Tahap 5 · Rekomendasi dan bantuan AI
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T5-01 | AI | T4-04 | Adaptor simulasi dan DeepSeek dengan respons tiruan, validasi bukti dan kontrol penggunaan | U-13, U-14, U-15 | Menunggu |
-| T5-02 | Backend | T4-04 | Antrean analisis, penggunaan ulang hasil valid, pencatatan biaya serta API rekomendasi | U-13, U-14 | Menunggu |
+| T5-01 | AI · koordinator | T4-04 | Adaptor simulasi dan DeepSeek dengan respons tiruan, validasi bukti dan kontrol penggunaan | U-13, U-14, U-15 | Aktif |
+| T5-02 | Backend · koordinator | T4-04 | Antrean analisis, penggunaan ulang hasil valid, pencatatan biaya serta API rekomendasi | U-13, U-14 | Aktif |
 | T5-03 | Scraper | T5-01 | Validasi lokal usulan aturan dan pertahankan versi yang berfungsi ketika usulan gagal | U-15 | Menunggu |
 | T5-04 | Frontend | T5-02 | Peluang, alasan relevansi, status belum dinilai dan penggunaan biaya | U-13, U-14 | Menunggu |
 | T5-05 | QA | T5-03, T5-04 | Uji integrasi dua format adaptor, kuota, pemulihan, penyaringan rahasia dan portabilitas | U-13, U-14, U-15, U-16 | Menunggu |

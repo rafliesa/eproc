@@ -6,12 +6,21 @@
 
 | Bagian | Kondisi |
 | --- | --- |
-| Tahap | Tahap 1 sampai 3 lulus pengujian lokal. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
+| Tahap | Tahap 1 sampai 4 lulus pengujian lokal. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
 | Masukan | [Data.xlsx](../../Data/Data.xlsx) dibaca dari server. Teks sel menjadi URL sumber. B34 dilaporkan dan dilewati. [Inventaris](../sumber/inventaris.md) memuat pembanding. |
 | Hasil | [API](../../backend/openapi.json) dan [halaman Sumber](../../frontend/src/features/sources/SourcesPage.tsx) mendukung impor, daftar dan penambahan URL. Kunci unik PostgreSQL mencegah duplikasi. |
-| Batas | Pengambilan diuji dengan portal simulasi. Pekerja nyata belum dijalankan pada inventaris. Login, akun vendor, AI dan deployment belum tersedia. Gunakan hanya secara lokal. |
+| Batas | Pengambilan diuji dengan portal simulasi. Pekerja nyata belum dijalankan pada inventaris. Akses vendor belum diuji dengan akun asli. AI dan deployment belum tersedia. Gunakan hanya secara lokal. |
 | Koordinasi | Ikuti [papan tugas](../agents/task-board.md) dan [commit atomik berbahasa Inggris](commit.md). Gunakan GPT Sol untuk subagen sesuai preferensi pengguna. Jika Sol tidak tersedia, sampaikan keterbatasan sebelum mengganti model. |
-| Langkah berikutnya | Tahap 4. Pisahkan login internal dan sesi vendor menggunakan portal simulasi. |
+| Langkah berikutnya | Tahap 5. Adaptor AI simulasi dan DeepSeek, antrean analisis, rekomendasi dan anggaran. |
+
+## Bukti tahap 4
+
+Pada 17 Desember 2026, `make lint`, `make test` dan `make e2e` lulus di Linux. Hasilnya 121 tes backend, 23 tes frontend dan 11 tes browser. Semua akun dan portal adalah simulasi. Tidak ada akun vendor nyata yang diuji. Basis data pengembangan perlu `make setup` untuk migrasi 0005 dan `make password` sebelum login.
+
+| Uji | Hasil dan revisi |
+| --- | --- |
+| U-11 | `aa51d67`, `b47a8b4`. [Tes akses](../../backend/tests/test_portal_access.py) melewati antrean, crawler dan API untuk portal publik, detail terkunci, portal terkunci penuh, sesi kedaluwarsa, OTP serta penyambungan ulang. Data lama bertahan. [Browser](../../tests/test_access_e2e.py) menghubungkan dan memutus akun di lebar 375 piksel. |
+| U-12 | `9158aa3`, `b47a8b4`. [Tes login](../../backend/tests/test_auth.py) memeriksa semua rute tanpa sesi. Dua portal hanya menerima cookie masing-masing. Pemutusan saat pemeriksaan berjalan menghentikan pemakaian pada permintaan berikutnya. |
 
 ## Bukti tahap 3
 
