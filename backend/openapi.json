@@ -405,6 +405,7 @@
                       "page_size": 10,
                       "items": [
                         {
+                          "links": [],
                           "code": "A-17",
                           "title": "Pengadaan peralatan laboratorium",
                           "organizer": "Universitas Contoh",
@@ -450,6 +451,7 @@
                       "page_size": 10,
                       "items": [
                         {
+                          "links": [],
                           "code": "A-18",
                           "title": "Pengadaan meja kerja",
                           "organizer": "Universitas Contoh",
@@ -561,6 +563,7 @@
                   "$ref": "#/components/schemas/TenderDetail"
                 },
                 "example": {
+                  "links": [],
                   "code": "A-17",
                   "title": "Pengadaan peralatan laboratorium",
                   "organizer": "Universitas Contoh",
@@ -588,6 +591,7 @@
                   "observed_at": "2026-12-17T04:00:00Z",
                   "versions": [
                     {
+                      "links": [],
                       "code": "A-17",
                       "title": "Pengadaan peralatan laboratorium",
                       "organizer": "Universitas Contoh",
@@ -608,6 +612,7 @@
                       "observed_at": "2026-12-17T04:00:00Z"
                     },
                     {
+                      "links": [],
                       "code": "A-17",
                       "title": "Pengadaan peralatan laboratorium",
                       "organizer": "Universitas Contoh",
@@ -778,6 +783,46 @@
         ],
         "title": "ImportRowError"
       },
+      "PortalLink": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "schedule",
+              "kak",
+              "attachment"
+            ],
+            "title": "Kind"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 16000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "url",
+          "title"
+        ],
+        "title": "PortalLink"
+      },
       "SourceInput": {
         "properties": {
           "url": {
@@ -840,6 +885,13 @@
       },
       "TenderDetail": {
         "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/PortalLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
           "code": {
             "anyOf": [
               {
@@ -1232,6 +1284,13 @@
       },
       "TenderRead": {
         "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/PortalLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
           "code": {
             "anyOf": [
               {
@@ -1601,6 +1660,13 @@
       },
       "TenderVersionRead": {
         "properties": {
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/PortalLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
           "code": {
             "anyOf": [
               {

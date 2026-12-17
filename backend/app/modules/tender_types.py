@@ -41,7 +41,20 @@ def parse_portal_date(
 PortalDate = Annotated[date | AwareDatetime, WrapValidator(parse_portal_date)]
 
 
+class PortalLink(BaseModel):
+    kind: Literal["schedule", "kak", "attachment"]
+    url: str
+    title: str
+    text: Annotated[str | None, Field(max_length=16_000)] = None
+
+    @field_validator("url")
+    @classmethod
+    def safe_url(cls, value: str) -> str:
+        return validate_url(value).original
+
+
 class TenderData(BaseModel):
+    links: list[PortalLink] = Field(default_factory=list)
     code: str | None = None
     title: Annotated[str, Field(min_length=1)]
     organizer: str | None = None
@@ -73,3 +86,11 @@ class CheckResult(BaseModel):
     status: CheckStatus
     items: list[TenderData]
     reason: str | None = None
+    pages: Annotated[int, Field(ge=0)] = 0
+    list_url: str | None = None
+    resume_url: str | None = None
+
+    @field_validator("list_url", "resume_url")
+    @classmethod
+    def safe_page(cls, value: str | None) -> str | None:
+        return validate_url(value).original if value is not None else None

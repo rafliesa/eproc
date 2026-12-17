@@ -59,10 +59,18 @@ def _merge_data(previous: TenderData | None, observed: TenderData) -> TenderData
     confirmed = {
         key: value
         for key, value in observed.model_dump(
-            exclude={"evidence"}, exclude_none=True
+            exclude={"evidence", "links"}, exclude_none=True
         ).items()
         if not isinstance(value, str) or value.strip()
     }
+    # An inaccessible attachment must not erase a previously readable copy.
+    prior = {(link.kind, link.url): link for link in previous.links}
+    for link in observed.links:
+        key = (link.kind, link.url)
+        if not link.text and key in prior:
+            link = link.model_copy(update={"text": prior[key].text})
+        prior[key] = link
+    confirmed["links"] = list(prior.values())
     evidence = {
         key: value
         for key, value in previous.evidence.items()
@@ -81,6 +89,11 @@ def _fingerprint(data: TenderData, url_key: str) -> str:
             substantive[field] = value.isoformat()
         elif isinstance(value, str):
             substantive[field] = " ".join(value.split())
+    if data.links:
+        substantive["links"].sort(key=lambda entry: (entry["kind"], entry["url"]))
+    else:
+        # Keep the fingerprints of existing records without attachments stable.
+        substantive.pop("links")
     substantive["official_url"] = url_key
     return sha256(json.dumps(substantive, sort_keys=True).encode()).hexdigest()
 
@@ -135,7 +148,7 @@ def record_check(
         by_url[tender.url_key].add(tender.identity_key)
 
     # Distinct official codes may share a fallback list URL when details are locked.
-    list_url_key = _url_key(source.url)
+    list_url_key = _url_key(result.list_url or source.url)
     candidates = [(item, _url_key(item.official_url)) for item in result.items]
     for item, url_key in candidates:
         if item.code and item.code.strip():
