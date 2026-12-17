@@ -1,19 +1,12 @@
 import json
-import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from secrets import token_urlsafe
-from uuid import uuid4
 
 import pytest
-from alembic import command
-from alembic.config import Config
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, make_url, text
-from sqlalchemy.schema import CreateSchema, DropSchema
+from sqlalchemy import text
 
 from app.api import sources as routes
-from app.main import app
 
 BACKEND = Path(__file__).resolve().parents[1]
 ROW_ERRORS = [{"cell": "B34", "source_number": 33, "code": "invalid_url"}]
@@ -24,44 +17,6 @@ EXPECTED_URLS = {
     40: "https://civd.skkmigas.go.id/index.jwebs#proclist",
     48: "https://www.bankntbsyariah.co.id/posts?slug=lelang-pengadaan&page=Lelang%20Pengadaan",
 }
-
-
-@pytest.fixture
-def database(monkeypatch):
-    url = os.environ.get("TEST_DATABASE_URL")
-    if not url:
-        pytest.skip("TEST_DATABASE_URL is required for PostgreSQL integration tests")
-    parsed_url = make_url(url)
-    if parsed_url.database != "eproc_test":
-        pytest.fail("PostgreSQL integration tests require the eproc_test database")
-
-    schema = f"test_{uuid4().hex}"
-    admin = create_engine(parsed_url)
-    engine = create_engine(
-        parsed_url, connect_args={"options": f"-csearch_path={schema}"}
-    )
-    with admin.begin() as connection:
-        connection.execute(CreateSchema(schema))
-
-    try:
-        config = Config(BACKEND / "alembic.ini")
-        with engine.begin() as connection:
-            config.attributes["connection"] = connection
-            command.upgrade(config, "head")
-            command.check(config)
-        monkeypatch.setattr(routes, "get_engine", lambda: engine)
-        yield engine
-    finally:
-        engine.dispose()
-        with admin.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
-        admin.dispose()
-
-
-@pytest.fixture
-def client():
-    with TestClient(app) as client:
-        yield client
 
 
 def test_openapi_matches_export(client):
