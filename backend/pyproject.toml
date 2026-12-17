@@ -4,9 +4,13 @@ version = "0.1.0"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.16",
+    "apscheduler>=3.11,<4",
     "fastapi>=0.115",
+    "httpx>=0.29.0",
     "openpyxl>=3.1",
+    "playwright>=1.51",
     "psycopg[binary]>=3.2",
+    "pymupdf>=1.26,<2",
     "selectolax>=1.0.2",
     "sqlalchemy>=2.0",
     "uvicorn>=0.34",
@@ -15,7 +19,6 @@ dependencies = [
 [dependency-groups]
 dev = [
     "httpx2>=2.18.1",
-    "playwright>=1.51",
     "pytest>=8.3",
     "ruff>=0.11",
 ]
