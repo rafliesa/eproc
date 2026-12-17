@@ -175,6 +175,19 @@ def test_blocked_redirect_does_not_make_second_connection(target, code, mocked_p
     assert len(queries) == len(requests) == 1
 
 
+def test_session_cookie_stays_on_https_source_host(mocked_portal):
+    _, requests, outcomes, _ = mocked_portal
+    outcomes += [
+        reply(302, {"Location": "https://portal.example/masuk"}),
+        reply(302, {"Location": "https://sso.example/masuk"}),
+    ]
+    with pytest.raises(FetchError, match="^outside_source$"):
+        SafeFetcher("http://portal.example")("http://portal.example/", "sid=rahasia")
+    assert [request.url.scheme for request in requests] == ["http", "https"]
+    assert "cookie" not in requests[0].headers
+    assert requests[1].headers["cookie"] == "sid=rahasia"
+
+
 def test_dns_is_rechecked_on_relative_redirect(mocked_portal):
     queries, requests, outcomes, answers = mocked_portal
     outcomes.append(reply(302, {"Location": "/next"}))

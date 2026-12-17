@@ -181,7 +181,7 @@ class SafeFetcher:
     def __init__(self, source_url: str):
         self.source = _checked_url(source_url)
 
-    def __call__(self, url: str) -> Document:
+    def __call__(self, url: str, cookie: str | None = None) -> Document:
         try:
             asyncio.get_running_loop()
         except RuntimeError:
@@ -189,19 +189,19 @@ class SafeFetcher:
         else:
             running_loop = True
         if running_loop:
-            return _fetchers.submit(self._run, url).result()
-        return self._run(url)
+            return _fetchers.submit(self._run, url, cookie).result()
+        return self._run(url, cookie)
 
-    def _run(self, url: str) -> Document:
-        return asyncio.run(self._fetch(url))
+    def _run(self, url: str, cookie: str | None = None) -> Document:
+        return asyncio.run(self._fetch(url, cookie))
 
-    async def _fetch(self, url: str) -> Document:
+    async def _fetch(self, url: str, cookie: str | None = None) -> Document:
         target = _checked_url(url)
         _check_scope(self.source, target, None)
         token = _portal_request.set(True)
         try:
             async with asyncio.timeout(TIMEOUT_SECONDS):
-                return await self._fetch_hops(target)
+                return await self._fetch_hops(target, cookie)
         except (TimeoutError, httpx.TimeoutException):
             raise FetchError("fetch_timeout") from None
         except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
@@ -209,17 +209,23 @@ class SafeFetcher:
         finally:
             _portal_request.reset(token)
 
-    async def _fetch_hops(self, target: httpx.URL) -> Document:
+    async def _fetch_hops(
+        self, target: httpx.URL, cookie: str | None = None
+    ) -> Document:
         for hop in range(MAX_REDIRECTS + 1):
             address = await _resolve(target)
+            headers = {
+                "Host": target.netloc.decode("ascii"),
+                "Accept-Encoding": "identity",
+                "User-Agent": "eproc-public-discovery/1.0",
+            }
+            # Scope checks keep every hop on the source host. Never send it in clear text.
+            if cookie and target.scheme == "https":
+                headers["Cookie"] = cookie
             request = httpx.Request(
                 "GET",
                 target.copy_with(host=address, fragment=None),
-                headers={
-                    "Host": target.netloc.decode("ascii"),
-                    "Accept-Encoding": "identity",
-                    "User-Agent": "eproc-public-discovery/1.0",
-                },
+                headers=headers,
                 extensions={
                     "sni_hostname": target.raw_host.decode("ascii").removesuffix(".")
                 },
