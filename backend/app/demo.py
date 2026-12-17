@@ -111,7 +111,7 @@ def replay(session: Session, now: datetime) -> None:
     session.execute(delete(Tender).where(Tender.is_sample))
     session.execute(delete(TenderCheck).where(TenderCheck.is_sample))
     for portal, (base, _, _) in PORTALS.items():
-        source, _ = save_source(session, validate_url(base))
+        source, _ = save_source(session, validate_url(base), queue_check=False)
         initial = sample_pages(portal, now, False)
         for hours in [12, 6, 0]:
             result = initial

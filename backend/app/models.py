@@ -10,6 +10,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -29,6 +30,33 @@ class Source(Base):
     source_number: Mapped[int | None]
     url: Mapped[str] = mapped_column(Text)
     url_key: Mapped[str] = mapped_column(String(64))
+
+
+class SourceSchedule(Base):
+    __tablename__ = "source_schedules"
+    __table_args__ = (
+        CheckConstraint(
+            "started_at IS NULL OR due_at IS NOT NULL",
+            name="ck_source_schedule_started",
+        ),
+        Index(
+            "ix_source_schedules_due",
+            "due_at",
+            postgresql_where=text("due_at IS NOT NULL"),
+        ),
+        Index(
+            "ix_source_schedules_next",
+            "next_at",
+            postgresql_where=text("due_at IS NULL"),
+        ),
+    )
+
+    source_id: Mapped[str] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
+    )
+    next_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Tender(Base):
@@ -69,6 +97,9 @@ class TenderCheck(Base):
     checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(16))
     reason: Mapped[str | None] = mapped_column(Text)
+    pages: Mapped[int] = mapped_column(server_default="0")
+    list_url: Mapped[str | None] = mapped_column(Text)
+    resume_url: Mapped[str | None] = mapped_column(Text)
 
 
 class TenderVersion(Base):

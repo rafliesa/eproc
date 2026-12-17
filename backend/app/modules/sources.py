@@ -1,5 +1,6 @@
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from ipaddress import IPv6Address, ip_address
 from pathlib import Path
@@ -14,7 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Source
+from app.models import Source, SourceSchedule
 
 WORKBOOK_PATH = Path(__file__).resolve().parents[3] / "Data" / "Data.xlsx"
 DNS_LABEL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.ASCII)
@@ -150,7 +151,12 @@ def read_workbook() -> tuple[list[tuple[int | None, SourceURL]], list[dict]]:
 
 
 def save_source(
-    session: Session, url: SourceURL, source_number: int | None = None
+    session: Session,
+    url: SourceURL,
+    source_number: int | None = None,
+    *,
+    now: datetime | None = None,
+    queue_check: bool = True,
 ) -> tuple[Source, bool]:
     statement = (
         insert(Source)
@@ -159,14 +165,27 @@ def save_source(
         .returning(Source)
     )
     created = session.scalar(statement)
-    if created is not None:
-        return created, True
+    if created is None:
+        existing_query = select(Source).where(Source.url_key == url.key)
+        if source_number is not None:
+            # Serialize workbook provenance updates for an existing manual source.
+            existing_query = existing_query.with_for_update()
+        stored = session.scalars(existing_query).one()
+        if source_number is not None and stored.source_number is None:
+            stored.source_number = source_number
+    else:
+        stored = created
 
-    existing_query = select(Source).where(Source.url_key == url.key)
-    if source_number is not None:
-        # Serialize updates to workbook provenance when an existing manual source is imported.
-        existing_query = existing_query.with_for_update()
-    existing = session.scalars(existing_query).one()
-    if source_number is not None and existing.source_number is None:
-        existing.source_number = source_number
-    return existing, False
+    if queue_check:
+        queued_at = datetime.now(UTC) if now is None else now
+        offset = int(url.key[:6], 16) % 900
+        session.execute(
+            insert(SourceSchedule)
+            .values(
+                source_id=stored.id,
+                due_at=queued_at,
+                next_at=queued_at + timedelta(hours=6, seconds=offset),
+            )
+            .on_conflict_do_nothing(index_elements=[SourceSchedule.source_id])
+        )
+    return stored, created is not None
