@@ -1,0 +1,376 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "eProc",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/sources/import": {
+      "post": {
+        "tags": [
+          "Sumber"
+        ],
+        "summary": "Import Sources",
+        "operationId": "import_sources_api_sources_import_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                },
+                "examples": {
+                  "impor_awal": {
+                    "value": {
+                      "created": 54,
+                      "existing": 0,
+                      "errors": [
+                        {
+                          "cell": "B34",
+                          "source_number": 33,
+                          "code": "invalid_url"
+                        }
+                      ]
+                    }
+                  },
+                  "impor_ulang": {
+                    "value": {
+                      "created": 0,
+                      "existing": 54,
+                      "errors": [
+                        {
+                          "cell": "B34",
+                          "source_number": 33,
+                          "code": "invalid_url"
+                        }
+                      ]
+                    }
+                  },
+                  "semua_valid": {
+                    "value": {
+                      "created": 54,
+                      "existing": 0,
+                      "errors": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Penyimpanan tidak tersedia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "storage_unavailable",
+                    "message": "Penyimpanan sementara tidak tersedia."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources": {
+      "get": {
+        "tags": [
+          "Sumber"
+        ],
+        "summary": "List Sources",
+        "operationId": "list_sources_api_sources_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceList"
+                },
+                "examples": {
+                  "berisi": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "s1",
+                          "source_number": 19,
+                          "url": "https://example.org/pengadaan?tahun=2026#/daftar"
+                        }
+                      ]
+                    }
+                  },
+                  "kosong": {
+                    "value": {
+                      "items": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Penyimpanan tidak tersedia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "storage_unavailable",
+                    "message": "Penyimpanan sementara tidak tersedia."
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Sumber"
+        ],
+        "summary": "Add Source",
+        "operationId": "add_source_api_sources_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceInput",
+                "examples": [
+                  {
+                    "url": "https://example.org/pengadaan?tahun=2026#/daftar"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Sumber baru tersimpan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceRead"
+                },
+                "example": {
+                  "id": "s1",
+                  "url": "https://example.org/pengadaan?tahun=2026#/daftar"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Sumber sudah tersimpan",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceRead"
+                },
+                "example": {
+                  "id": "s1",
+                  "source_number": 19,
+                  "url": "https://example.org/pengadaan?tahun=2026#/daftar"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "URL sumber tidak valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "invalid_url",
+                    "message": "URL sumber tidak valid."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Penyimpanan tidak tersedia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "storage_unavailable",
+                    "message": "Penyimpanan sementara tidak tersedia."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_url",
+              "storage_unavailable"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorDetail"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse"
+      },
+      "ImportResult": {
+        "properties": {
+          "created": {
+            "type": "integer",
+            "title": "Created"
+          },
+          "existing": {
+            "type": "integer",
+            "title": "Existing"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRowError"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "created",
+          "existing",
+          "errors"
+        ],
+        "title": "ImportResult"
+      },
+      "ImportRowError": {
+        "properties": {
+          "cell": {
+            "type": "string",
+            "title": "Cell"
+          },
+          "source_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Number"
+          },
+          "code": {
+            "type": "string",
+            "const": "invalid_url",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cell",
+          "source_number",
+          "code"
+        ],
+        "title": "ImportRowError"
+      },
+      "SourceInput": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url"
+        ],
+        "title": "SourceInput"
+      },
+      "SourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SourceRead"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "SourceList"
+      },
+      "SourceRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Number"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_number",
+          "url"
+        ],
+        "title": "SourceRead"
+      }
+    }
+  }
+}
