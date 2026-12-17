@@ -6,12 +6,33 @@
 
 | Bagian | Kondisi |
 | --- | --- |
-| Tahap | Fondasi dan impor lokal tersedia. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
+| Tahap | Tahap 1 dan 2 lulus pengujian lokal. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
 | Masukan | [Data.xlsx](../../Data/Data.xlsx) dibaca dari server. Teks sel menjadi URL sumber. B34 dilaporkan dan dilewati. [Inventaris](../sumber/inventaris.md) memuat pembanding. |
 | Hasil | [API](../../backend/openapi.json) dan [halaman Sumber](../../frontend/src/features/sources/SourcesPage.tsx) mendukung impor, daftar dan penambahan URL. Kunci unik PostgreSQL mencegah duplikasi. |
-| Batas | Semua sumber masih berstatus “Belum diperiksa”. Belum ada pengambilan tender, autentikasi, penjadwal, analisis AI atau deployment. Gunakan hanya secara lokal. Validasi URL tahap 1 tidak melakukan resolusi DNS. Sebelum mengaktifkan koneksi keluar, implementasikan [pemeriksaan tujuan koneksi](../operasi/keamanan.md) termasuk pengalihan. |
+| Batas | Paket contoh memakai halaman sintetis. Belum ada pembacaan portal secara langsung, autentikasi, penjadwal, analisis AI atau deployment. Gunakan hanya secara lokal. Validasi URL tahap 1 tidak melakukan resolusi DNS. Sebelum mengaktifkan koneksi keluar, implementasikan [pemeriksaan tujuan koneksi](../operasi/keamanan.md) termasuk pengalihan. |
 | Koordinasi | Ikuti [papan tugas](../agents/task-board.md) dan [commit atomik berbahasa Inggris](commit.md). Gunakan GPT Sol untuk subagen sesuai preferensi pengguna. Jika Sol tidak tersedia, sampaikan keterbatasan sebelum mengganti model. |
-| Langkah berikutnya | Setelah tahap 2 diminta, mulai T2-01 dengan skema ekstraksi, paket dan versi serta contoh API daftar dan detail. Gunakan sampel tabel publik lokal UB atau UPI. |
+| Langkah berikutnya | Lanjutkan T3-01 dan T3-02 untuk pembacaan beberapa jenis halaman, pembatasan jaringan serta antrean enam jam. |
+
+## Bukti tahap 2
+
+Pada 17 Desember 2026, `make lint`, `make test` dan `make e2e` lulus di Linux dengan PostgreSQL sementara dan Chrome. Total 45 tes backend, 18 tes frontend serta 9 tes browser termasuk regresi tahap 1. Build termasuk dalam uji browser. [Simulasi lokal](../../backend/app/demo.py) menjalankan tiga pemeriksaan untuk masing-masing dari dua sumber. Tidak ada kunjungan ke portal nyata atau penggunaan API berbayar.
+
+| Skenario | Bukti |
+| --- | --- |
+| U-03 | Lulus. Semua 18 paket dapat dicari, termasuk paket tanpa harga. Detail menandai HPS yang belum diketahui. Tautan contoh menuju beranda portal. [Tes pembaca](../../backend/tests/scraping/test_table.py) memeriksa tautan detail dari HTML. |
+| U-04 | Lulus. [Tes penyimpanan](../../backend/tests/test_demo.py) memastikan perubahan jadwal menghasilkan dua versi untuk satu paket dalam tiga pemeriksaan. |
+| U-05 dan U-06 | Lulus. [Tes API](../../backend/tests/test_tenders.py) dan browser memisahkan paket berjudul sama, mempertahankan data setelah kegagalan dan menampilkan alasan tutup pada tahap selesai maupun evaluasi setelah tenggat. |
+| U-20 dan U-21 | Lulus. [Tes browser](../../tests/test_tenders_e2e.py) memulihkan pencarian, filter, urutan dan halaman kedua setelah membuka dan memuat ulang detail. Tema terang dan gelap, navigasi papan ketik serta lebar 375 dan 1280 piksel diuji. |
+
+| Commit | Hasil yang diperiksa |
+| --- | --- |
+| `7d259d2` | Migrasi 0002 serta contoh kontrak pencarian dan detail. |
+| `6e05933`, `fb7581c`, `80eda99` | Selectolax, pembacaan tabel dan pemeliharaan bukti pada nilai rusak. Ada 21 tes pembaca. |
+| `3fd4c8c`, `b06c288` | Isolasi PostgreSQL dan pencarian versi. Kontrak sesuai dengan OpenAPI, HPS di atas Rp3 miliar terbaca. |
+| `5f2fe37` | Pengulangan sampel lokal menghasilkan 18 paket berlabel contoh. |
+| `d309b23`, `994f239` | Detail riwayat dan daftar dengan pencarian global. Tes React dan build lulus. |
+| `d7398a9` | Panduan sampel, kontrak dan penyimpanan. Tautan relatif diperiksa. |
+| `75b9fe4` | Alur Playwright dari impor hingga navigasi tender lulus. |
 
 ## Bukti tahap 1
 
@@ -27,7 +48,7 @@ Di lingkungan pengembangan, 54 sumber tetap tersimpan setelah PostgreSQL dan apl
 
 Saat uji backend dijalankan dengan `strace -f -e trace=connect`, satu-satunya tujuan IP adalah PostgreSQL di loopback. Uji browser memblokir permintaan halaman ke origin lain. Setelah pembatasan resolusi nama diterapkan, uji Playwright tetap lulus. Jejak sistem menunjukkan percobaan koneksi IPv6 latar belakang Chrome yang gagal dengan `ENETUNREACH`. Tidak teramati koneksi eksternal yang berhasil pada putaran ini.
 
-Pemeriksaan tampilan halaman Sumber meliputi lebar 320 sampai 1360 piksel, navigasi, pergantian tema, pencarian dan pagination. U-20 dan U-21 untuk alur tender lengkap tetap menunggu tahap 2.
+Pemeriksaan tampilan halaman Sumber meliputi lebar 320 sampai 1360 piksel, navigasi, pergantian tema, pencarian dan pagination. Pengujian U-20 dan U-21 untuk alur tender tercatat pada tahap 2.
 
 ### Riwayat implementasi
 

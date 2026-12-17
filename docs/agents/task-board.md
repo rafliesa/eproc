@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Alur kerja](workflow.md) · [Kontrak](contracts.md) · [Tahap proyek](../pengembangan/rencana.md) · [Uji penerimaan](../pengembangan/pengujian.md)
 
-**17 Desember 2026.** Tahap 1 selesai secara lokal. T2-01 siap saat tahap 2 diminta. Batas satu putaran adalah tiga spesialis aktif.
+**17 Desember 2026.** Tahap 1 dan 2 selesai secara lokal. T3-01 dan T3-02 sedang berjalan. Batas satu putaran adalah tiga spesialis aktif.
 
 ## Cara membaca dan memperbarui
 
@@ -29,19 +29,19 @@ T1-04 dan T1-05 bisa berjalan bersamaan. Koordinator memeriksa contoh respons se
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T2-01 | Backend | T1-07 | Skema masukan ekstraksi, migrasi paket dan versi, contoh OpenAPI pencarian serta detail | U-03, U-04, U-20 | Siap |
-| T2-02 | Scraper | T2-01 | Pembaca tabel dan detail dari sampel lokal UB atau UPI, termasuk bukti asal dan nilai yang hilang | U-03, U-05, U-06 | Menunggu |
-| T2-03 | Backend | T2-01 | Penyimpanan, riwayat, pencarian, status dan API detail dengan contoh ekstraksi sintetis | U-03, U-04, U-05, U-06 | Menunggu |
-| T2-04 | Frontend | T2-01 | Daftar, pencarian global, filter, navigasi kembali, detail, tautan resmi dan kedua tema | U-03, U-05, U-20, U-21 | Menunggu |
-| T2-05 | Backend | T2-02, T2-03 | Hubungkan pembaca ke penyimpanan dan proses ulang sampel dengan perubahan jadwal | U-04, U-05, U-06 | Menunggu |
-| T2-06 | QA | T2-04, T2-05 | Uji dari sampel sampai portal resmi, konflik status, kegagalan satu sumber, desktop dan ponsel | U-03, U-04, U-05, U-06, U-20, U-21 | Menunggu |
+| T2-01 | Backend · Sol | T1-07 | Skema masukan ekstraksi, migrasi paket dan versi, contoh OpenAPI pencarian serta detail | U-03, U-04, U-20 | [Selesai](../pengembangan/serah-terima.md) |
+| T2-02 | Scraper · Sol | T2-01 | Pembaca tabel dan detail dari sampel lokal UB atau UPI, termasuk bukti asal dan nilai yang hilang | U-03, U-05, U-06 | [Selesai](../pengembangan/serah-terima.md) |
+| T2-03 | Backend · Sol | T2-01 | Penyimpanan, riwayat, pencarian, status dan API detail dengan contoh ekstraksi sintetis | U-03, U-04, U-05, U-06 | [Selesai](../pengembangan/serah-terima.md) |
+| T2-04 | Frontend · Sol dan koordinator | T2-01 | Daftar, pencarian global, filter, navigasi kembali, detail, tautan resmi dan kedua tema | U-03, U-05, U-20, U-21 | [Selesai](../pengembangan/serah-terima.md) |
+| T2-05 | Backend · koordinator | T2-02, T2-03 | Hubungkan pembaca ke penyimpanan dan proses ulang sampel dengan perubahan jadwal | U-04, U-05, U-06 | [Selesai](../pengembangan/serah-terima.md) |
+| T2-06 | QA · Sol | T2-04, T2-05 | Uji dari sampel sampai portal resmi, konflik status, kegagalan satu sumber, desktop dan ponsel | U-03, U-04, U-05, U-06, U-20, U-21 | [Selesai](../pengembangan/serah-terima.md) |
 
 ## Tahap 3 · Ragam sumber dan jadwal
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T3-01 | Scraper | T2-06 | Penemuan daftar dari URL, pagination, artikel, PDF, browser dan pembatasan tujuan koneksi | U-07, U-08, U-10 | Menunggu |
-| T3-02 | Backend | T2-06 | Pemeriksaan awal dari URL, antrean persisten, kunci per sumber, jadwal enam jam dan API cakupan | U-07, U-09, U-10 | Menunggu |
+| T3-01 | Scraper · Sol | T2-06 | Penemuan daftar dari URL, pagination, artikel, PDF, browser dan pembatasan tujuan koneksi | U-07, U-08, U-10 | Aktif |
+| T3-02 | Backend · Sol | T2-06 | Pemeriksaan awal dari URL, antrean persisten, kunci per sumber, jadwal enam jam dan API cakupan | U-07, U-09, U-10 | Aktif |
 | T3-03 | Frontend | T3-02 | Tampilkan cakupan, waktu sukses, kegagalan dan langkah lanjutan per sumber | U-07, U-08 | Menunggu |
 | T3-04 | QA | T3-01, T3-02, T3-03 | Uji dua halaman, siklus berulang, pengalihan, sumber gagal dan empat jadwal per sumber sehat selama 24 jam | U-07, U-08, U-09, U-10 | Menunggu |
 
