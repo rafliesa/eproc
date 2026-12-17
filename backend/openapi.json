@@ -216,6 +216,466 @@
           }
         }
       }
+    },
+    "/api/tenders": {
+      "get": {
+        "tags": [
+          "Tender"
+        ],
+        "summary": "List Tenders",
+        "operationId": "list_tenders_api_tenders_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "closed",
+                    "cancelled",
+                    "upcoming",
+                    "unknown"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "organizer",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Organizer"
+            }
+          },
+          {
+            "name": "location",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 300
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Location"
+            }
+          },
+          {
+            "name": "min_hps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Min Hps"
+            }
+          },
+          {
+            "name": "max_hps",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Max Hps"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "deadline",
+                "newest",
+                "hps_desc",
+                "title"
+              ],
+              "type": "string",
+              "default": "deadline",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 10,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenderList"
+                },
+                "examples": {
+                  "berisi": {
+                    "value": {
+                      "page": 1,
+                      "page_size": 10,
+                      "items": [
+                        {
+                          "code": "A-17",
+                          "title": "Pengadaan peralatan laboratorium",
+                          "organizer": "Universitas Contoh",
+                          "location": "Malang",
+                          "source_status": "Evaluasi",
+                          "detail_status": "available",
+                          "detail_stage": "Evaluasi penawaran",
+                          "official_url": "https://example.org/pengadaan/A-17",
+                          "registration_start": "2026-12-07",
+                          "registration_end": "2026-12-16T15:00:00+07:00",
+                          "offer_end": "2026-12-20",
+                          "evidence": {
+                            "registration_end": "Detail · Batas pendaftaran: 16 Desember 2026 15.00 WIB",
+                            "source_status": "Daftar · Tahap: Evaluasi",
+                            "detail_stage": "Detail · Tahap: Evaluasi penawaran"
+                          },
+                          "id": "7b5da3b3-b236-4310-976a-b385dd590ebf",
+                          "source_id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
+                          "source_url": "https://example.org/pengadaan",
+                          "is_sample": true,
+                          "registration_status": "closed",
+                          "status_reason": "Batas pendaftaran telah lewat.",
+                          "checked_at": "2026-12-17T04:00:00Z",
+                          "check_status": "complete",
+                          "observed_at": "2026-12-17T04:00:00Z"
+                        }
+                      ],
+                      "total": 1,
+                      "sources": [
+                        {
+                          "id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
+                          "url": "https://example.org/pengadaan"
+                        }
+                      ]
+                    }
+                  },
+                  "detail_terkunci": {
+                    "value": {
+                      "page": 1,
+                      "page_size": 10,
+                      "items": [
+                        {
+                          "code": "A-18",
+                          "title": "Pengadaan meja kerja",
+                          "organizer": "Universitas Contoh",
+                          "location": "Malang",
+                          "source_status": "Pengumuman",
+                          "detail_status": "access_required",
+                          "official_url": "https://example.org/pengadaan/A-18",
+                          "evidence": {
+                            "source_status": "Daftar · Tahap: Pengumuman"
+                          },
+                          "id": "a98db397-08ab-401c-a858-d63dc1f10923",
+                          "source_id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
+                          "source_url": "https://example.org/pengadaan",
+                          "is_sample": true,
+                          "registration_status": "unknown",
+                          "status_reason": "Jadwal pendaftaran belum diketahui.",
+                          "checked_at": "2026-12-17T04:00:00Z",
+                          "check_status": "partial",
+                          "check_reason": "Detail memerlukan akses vendor.",
+                          "observed_at": "2026-12-17T04:00:00Z"
+                        }
+                      ],
+                      "total": 1,
+                      "sources": [
+                        {
+                          "id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
+                          "url": "https://example.org/pengadaan"
+                        }
+                      ]
+                    }
+                  },
+                  "kosong": {
+                    "value": {
+                      "page": 1,
+                      "page_size": 10,
+                      "items": [],
+                      "total": 0,
+                      "sources": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Parameter tidak valid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "invalid_query",
+                    "message": "Parameter tender tidak valid."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TenderErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Penyimpanan tidak tersedia",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "storage_unavailable",
+                    "message": "Penyimpanan sementara tidak tersedia."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tenders/{id}": {
+      "get": {
+        "tags": [
+          "Tender"
+        ],
+        "summary": "Get Tender",
+        "operationId": "get_tender_api_tenders__id__get",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenderDetail"
+                },
+                "example": {
+                  "code": "A-17",
+                  "title": "Pengadaan peralatan laboratorium",
+                  "organizer": "Universitas Contoh",
+                  "location": "Malang",
+                  "source_status": "Evaluasi",
+                  "detail_status": "available",
+                  "detail_stage": "Evaluasi penawaran",
+                  "official_url": "https://example.org/pengadaan/A-17",
+                  "registration_start": "2026-12-07",
+                  "registration_end": "2026-12-16T15:00:00+07:00",
+                  "offer_end": "2026-12-20",
+                  "evidence": {
+                    "registration_end": "Detail · Batas pendaftaran: 16 Desember 2026 15.00 WIB",
+                    "source_status": "Daftar · Tahap: Evaluasi",
+                    "detail_stage": "Detail · Tahap: Evaluasi penawaran"
+                  },
+                  "id": "7b5da3b3-b236-4310-976a-b385dd590ebf",
+                  "source_id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
+                  "source_url": "https://example.org/pengadaan",
+                  "is_sample": true,
+                  "registration_status": "closed",
+                  "status_reason": "Batas pendaftaran telah lewat.",
+                  "checked_at": "2026-12-17T04:00:00Z",
+                  "check_status": "complete",
+                  "observed_at": "2026-12-17T04:00:00Z",
+                  "versions": [
+                    {
+                      "code": "A-17",
+                      "title": "Pengadaan peralatan laboratorium",
+                      "organizer": "Universitas Contoh",
+                      "location": "Malang",
+                      "source_status": "Evaluasi",
+                      "detail_status": "available",
+                      "detail_stage": "Evaluasi penawaran",
+                      "official_url": "https://example.org/pengadaan/A-17",
+                      "registration_start": "2026-12-07",
+                      "registration_end": "2026-12-16T15:00:00+07:00",
+                      "offer_end": "2026-12-20",
+                      "evidence": {
+                        "registration_end": "Detail · Batas pendaftaran: 16 Desember 2026 15.00 WIB",
+                        "source_status": "Daftar · Tahap: Evaluasi",
+                        "detail_stage": "Detail · Tahap: Evaluasi penawaran"
+                      },
+                      "id": "f6b29601-bcd6-4d42-a1fe-6fd148421faf",
+                      "observed_at": "2026-12-17T04:00:00Z"
+                    },
+                    {
+                      "code": "A-17",
+                      "title": "Pengadaan peralatan laboratorium",
+                      "organizer": "Universitas Contoh",
+                      "location": "Malang",
+                      "source_status": "Pendaftaran",
+                      "detail_status": "available",
+                      "detail_stage": "Pendaftaran",
+                      "official_url": "https://example.org/pengadaan/A-17",
+                      "registration_start": "2026-12-07",
+                      "registration_end": "2026-12-15T15:00:00+07:00",
+                      "offer_end": "2026-12-20",
+                      "evidence": {
+                        "registration_end": "Detail · Batas pendaftaran: 15 Desember 2026 15.00 WIB",
+                        "source_status": "Daftar · Tahap: Pendaftaran",
+                        "detail_stage": "Detail · Tahap: Pendaftaran"
+                      },
+                      "id": "34c855e7-d082-4a6d-8992-54ade9162a54",
+                      "observed_at": "2026-12-15T04:00:00Z"
+                    }
+                  ],
+                  "check_count": 3
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tender tidak ditemukan",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "tender_not_found",
+                    "message": "Tender tidak ditemukan."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TenderErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Parameter tidak valid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "invalid_query",
+                    "message": "Parameter tender tidak valid."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TenderErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Penyimpanan tidak tersedia",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "storage_unavailable",
+                    "message": "Penyimpanan sementara tidak tersedia."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -370,6 +830,968 @@
           "url"
         ],
         "title": "SourceRead"
+      },
+      "TenderDetail": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "organizer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organizer"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "requirements": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirements"
+          },
+          "source_status": {
+            "type": "string",
+            "title": "Source Status"
+          },
+          "detail_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "access_required",
+                  "unavailable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Status"
+          },
+          "detail_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Stage"
+          },
+          "official_url": {
+            "type": "string",
+            "title": "Official Url"
+          },
+          "hps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hps"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "IDR"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "registration_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Start"
+          },
+          "registration_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration End"
+          },
+          "offer_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer End"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Evidence"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "is_sample": {
+            "type": "boolean",
+            "title": "Is Sample"
+          },
+          "registration_status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "cancelled",
+              "upcoming",
+              "unknown"
+            ],
+            "title": "Registration Status"
+          },
+          "status_reason": {
+            "type": "string",
+            "title": "Status Reason"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "check_status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial",
+              "failed",
+              "access_required"
+            ],
+            "title": "Check Status"
+          },
+          "check_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Reason"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/TenderVersionRead"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "check_count": {
+            "type": "integer",
+            "title": "Check Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "source_status",
+          "official_url",
+          "id",
+          "source_id",
+          "source_url",
+          "is_sample",
+          "registration_status",
+          "status_reason",
+          "checked_at",
+          "check_status",
+          "observed_at",
+          "versions",
+          "check_count"
+        ],
+        "title": "TenderDetail"
+      },
+      "TenderErrorDetail": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "invalid_query",
+              "tender_not_found"
+            ],
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "TenderErrorDetail"
+      },
+      "TenderErrorResponse": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/TenderErrorDetail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "TenderErrorResponse"
+      },
+      "TenderList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TenderRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/TenderSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "sources"
+        ],
+        "title": "TenderList"
+      },
+      "TenderRead": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "organizer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organizer"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "requirements": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirements"
+          },
+          "source_status": {
+            "type": "string",
+            "title": "Source Status"
+          },
+          "detail_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "access_required",
+                  "unavailable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Status"
+          },
+          "detail_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Stage"
+          },
+          "official_url": {
+            "type": "string",
+            "title": "Official Url"
+          },
+          "hps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hps"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "IDR"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "registration_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Start"
+          },
+          "registration_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration End"
+          },
+          "offer_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer End"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Evidence"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_id": {
+            "type": "string",
+            "title": "Source Id"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "is_sample": {
+            "type": "boolean",
+            "title": "Is Sample"
+          },
+          "registration_status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "cancelled",
+              "upcoming",
+              "unknown"
+            ],
+            "title": "Registration Status"
+          },
+          "status_reason": {
+            "type": "string",
+            "title": "Status Reason"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "check_status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial",
+              "failed",
+              "access_required"
+            ],
+            "title": "Check Status"
+          },
+          "check_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Reason"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "source_status",
+          "official_url",
+          "id",
+          "source_id",
+          "source_url",
+          "is_sample",
+          "registration_status",
+          "status_reason",
+          "checked_at",
+          "check_status",
+          "observed_at"
+        ],
+        "title": "TenderRead"
+      },
+      "TenderSource": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "url"
+        ],
+        "title": "TenderSource"
+      },
+      "TenderVersionRead": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "organizer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Organizer"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          },
+          "requirements": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requirements"
+          },
+          "source_status": {
+            "type": "string",
+            "title": "Source Status"
+          },
+          "detail_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "available",
+                  "access_required",
+                  "unavailable"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Status"
+          },
+          "detail_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail Stage"
+          },
+          "official_url": {
+            "type": "string",
+            "title": "Official Url"
+          },
+          "hps": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hps"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "IDR"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "registration_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration Start"
+          },
+          "registration_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Registration End"
+          },
+          "offer_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offer End"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Evidence"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "source_status",
+          "official_url",
+          "id",
+          "observed_at"
+        ],
+        "title": "TenderVersionRead"
       }
     }
   }
