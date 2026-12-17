@@ -11,16 +11,16 @@
 - Urutkan prasyarat lebih dahulu. Setiap commit harus berfungsi di atas commit sebelumnya tanpa mengandalkan berkas yang baru masuk belakangan.
 - Jika dua perubahan menyentuh berkas yang sama, pilih bagian yang relevan dengan `git add -p -- <jalur>`. Jika pemisahan membuat revisi rusak, tinjau lagi batas perubahannya.
 
-## Contoh di eProc
+## Bahasa dan format pesan
 
-Gunakan judul ringkas dengan pola `tipe(cakupan): tindakan`. Cakupan boleh dihilangkan bila sudah jelas. Tambahkan alasan dan cara verifikasi di badan pesan bila diperlukan.
+Tulis seluruh pesan commit dalam **bahasa Inggris**, termasuk judul, cakupan, badan pesan dan catatan kaki. Gunakan format Conventional Commits `type(scope): description`. Cakupan boleh dihilangkan bila sudah jelas. Awali deskripsi dengan kata kerja seperti `add`, `fix` atau `preserve`. Tambahkan alasan dan cara verifikasi di badan pesan bila diperlukan.
 
 | Contoh judul | Isi commit |
 | --- | --- |
-| `chore(dev): siapkan PostgreSQL lokal` | Konfigurasi Docker, contoh variabel dan petunjuk menjalankan basis data |
-| `feat(sumber): impor URL dari workbook` | Pembaca Excel, penyimpanan, migrasi yang diperlukan dan uji impor ulang U-01 |
-| `fix(sumber): pertahankan fragmen URL saat normalisasi` | Perbaikan normalisasi dan uji regresi U-02 jika ditemukan cacat |
-| `feat(web): tampilkan galat impor per baris` | Tampilan galat dan uji interaksi setelah API mendukungnya |
+| `chore(dev): set up local PostgreSQL` | Konfigurasi Docker, contoh variabel dan petunjuk menjalankan basis data |
+| `feat(sources): import URLs from the workbook` | Pembaca Excel, penyimpanan, migrasi yang diperlukan dan uji impor ulang U-01 |
+| `fix(sources): preserve URL fragments during normalization` | Perbaikan normalisasi dan uji regresi U-02 jika ditemukan cacat |
+| `feat(web): show import errors by row` | Tampilan galat dan uji interaksi setelah API mendukungnya |
 
 Untuk dokumentasi awal, inventaris dan workbook pendukungnya dapat masuk bersama. Spesifikasi produk dan panduan koordinasi agen masing-masing punya tujuan sendiri. Tambahkan tautan indeks bersama dokumen tujuannya agar setiap revisi bisa dibaca.
 
@@ -30,6 +30,6 @@ Untuk dokumentasi awal, inventaris dan workbook pendukungnya dapat masuk bersama
 2. Pilih jalur yang relevan dengan `git add -- <jalur>` atau pilih sebagian perubahan dengan `git add -p`. Hindari `git add .` dan `git commit -a` saat ada beberapa tujuan dalam salinan kerja.
 3. Baca ulang `git diff --cached` dan jalankan `git diff --cached --check`. Pastikan hanya satu tujuan yang masuk, lengkap dengan berkas pendukungnya dan bebas rahasia.
 4. Jalankan pemeriksaan yang relevan. Jika hasil bisa dipengaruhi perubahan lain yang belum dipilih, uji salinan terisolasi dari isi indeks. Untuk dokumentasi, periksa tautan dan contoh yang berubah.
-5. Buat commit dengan `git commit -m "<judul>"`. Periksa `git show --stat HEAD` dan `git status --short`. Ulangi untuk tujuan berikutnya. Laporkan hash, tujuan dan hasil pemeriksaan per commit.
+5. Buat commit dengan `git commit -m "<type>(<scope>): <description>"`. Periksa `git show --stat HEAD` dan `git status --short`. Ulangi untuk tujuan berikutnya. Laporkan hash, tujuan dan hasil pemeriksaan per commit.
 
 Saat mengintegrasikan pekerjaan paralel, pertahankan pemisahan tujuan. Hindari menyatukan seluruh tahap atau seluruh hasil agen dalam satu commit besar.

@@ -37,7 +37,7 @@ Kembalikan         Jalur perubahan, perintah, hasil, hambatan dan kebutuhan inte
 ```text
 ID tugas, peran, tanggal, revisi atau keadaan awal
 Berkas berubah dan hasil yang bisa dipakai peran berikutnya
-Usulan judul dan bagian perubahan per commit, prasyarat, hash jika sudah dibuat
+Usulan judul commit dalam bahasa Inggris, bagian perubahan, prasyarat, hash jika sudah dibuat
 Perintah yang dijalankan, lingkungan serta data uji
 ID uji, hasil yang diharapkan, hasil aktual, lulus/gagal/belum diuji
 Hambatan, dampak, cara mengulang dan usulan pemilik tindak lanjut
