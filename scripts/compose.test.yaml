@@ -1,0 +1,5 @@
+services:
+  postgres-test:
+    ports: !override
+      - target: 5432
+        host_ip: 127.0.0.1
