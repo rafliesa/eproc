@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "services": [
+    {"id": "p1", "name": "Media luar ruang", "text": "Billboard, baliho, konstruksi reklame, pemasangan struktur baja"},
+    {"id": "p2", "name": "Identitas visual", "text": "Neon box, papan nama cabang, huruf timbul, logo, shop sign, signage, penunjuk arah"},
+    {"id": "p3", "name": "Cetak dan perizinan", "text": "Spanduk, cetak MMT, percetakan, pengurusan izin dan pajak reklame"},
+    {"id": "p4", "name": "Pekerjaan tanah", "text": "Galian, urugan, pematangan lahan, cut and fill"},
+    {"id": "p5", "name": "Pekerjaan jalan", "text": "Perbaikan jalan, pengaspalan, hotmix"}
+  ]
+}
