@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Alur kerja](workflow.md) · [Kontrak](contracts.md) · [Tahap proyek](../pengembangan/rencana.md) · [Uji penerimaan](../pengembangan/pengujian.md)
 
-**17 Desember 2026.** Tahap 1 sampai 4 selesai secara lokal. Tahap 5 sedang berjalan. Batas satu putaran adalah tiga spesialis aktif.
+**17 Desember 2026.** Tahap 1 sampai 5 selesai secara lokal. Tahap 6 sedang berjalan. Batas satu putaran adalah tiga spesialis aktif.
 
 ## Cara membaca dan memperbarui
 
@@ -58,19 +58,19 @@ T1-04 dan T1-05 bisa berjalan bersamaan. Koordinator memeriksa contoh respons se
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T5-01 | AI · koordinator | T4-04 | Adaptor simulasi dan DeepSeek dengan respons tiruan, validasi bukti dan kontrol penggunaan | U-13, U-14, U-15 | Aktif |
-| T5-02 | Backend · koordinator | T4-04 | Antrean analisis, penggunaan ulang hasil valid, pencatatan biaya serta API rekomendasi | U-13, U-14 | Aktif |
-| T5-03 | Scraper | T5-01 | Validasi lokal usulan aturan dan pertahankan versi yang berfungsi ketika usulan gagal | U-15 | Menunggu |
-| T5-04 | Frontend | T5-02 | Peluang, alasan relevansi, status belum dinilai dan penggunaan biaya | U-13, U-14 | Menunggu |
-| T5-05 | QA | T5-03, T5-04 | Uji integrasi dua format adaptor, kuota, pemulihan, penyaringan rahasia dan portabilitas | U-13, U-14, U-15, U-16 | Menunggu |
+| T5-01 | AI · koordinator | T4-04 | Adaptor simulasi dan DeepSeek dengan respons tiruan, validasi bukti dan kontrol penggunaan | U-13, U-14, U-15 | [Selesai](../pengembangan/serah-terima.md) |
+| T5-02 | Backend · koordinator | T4-04 | Antrean analisis, penggunaan ulang hasil valid, pencatatan biaya serta API rekomendasi | U-13, U-14 | [Selesai](../pengembangan/serah-terima.md) |
+| T5-03 | Scraper · koordinator | T5-01 | Validasi lokal usulan aturan dan pertahankan versi yang berfungsi ketika usulan gagal | U-15 | [Selesai](../pengembangan/serah-terima.md) |
+| T5-04 | Frontend · koordinator | T5-02 | Peluang, alasan relevansi, status belum dinilai dan penggunaan biaya | U-13, U-14 | [Selesai](../pengembangan/serah-terima.md) |
+| T5-05 | QA · koordinator | T5-03, T5-04 | Uji integrasi dua format adaptor, kuota, pemulihan, penyaringan rahasia dan portabilitas | U-13, U-14, U-15, U-16 | [Selesai](../pengembangan/serah-terima.md) |
 
 ## Tahap 6 · Kesiapan operasional
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T6-01 | DevOps | T5-05 | Compose lengkap, Nginx, pengukuran kapasitas, cadangan dan prosedur pemulihan terisolasi | U-17, U-18, U-22 | Menunggu |
-| T6-02 | Scraper | T5-05 | Laporan cakupan per sumber yang diizinkan, daftar keterbatasan dan sampel untuk beban representatif | U-17 | Menunggu |
-| T6-03 | Backend | T5-05 | Uji interupsi pekerja dan konsistensi transaksi saat dilanjutkan | U-18 | Menunggu |
+| T6-01 | DevOps · koordinator | T5-05 | Compose lengkap, Nginx, pengukuran kapasitas, cadangan dan prosedur pemulihan terisolasi | U-17, U-18, U-22 | Aktif |
+| T6-02 | Scraper · koordinator | T5-05 | Laporan cakupan per sumber yang diizinkan, daftar keterbatasan dan sampel untuk beban representatif | U-17 | Aktif |
+| T6-03 | Backend · koordinator | T5-05 | Uji interupsi pekerja dan konsistensi transaksi saat dilanjutkan | U-18 | Aktif |
 | T6-04 | QA | T6-01, T6-02, T6-03 | Bandingkan dua mode, uji pemulihan dan ukur beban 54 sumber pada 2 inti dan RAM 4 GB | U-17, U-18, U-22 | Menunggu |
 
 ## Opsional · Kualifikasi

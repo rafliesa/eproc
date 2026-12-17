@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Kebutuhan](../produk/kebutuhan.md) · [Rencana](rencana.md)
 
-U-01 sampai U-12, U-16, U-20 dan U-21 telah diuji secara lokal pada tahap 1 sampai 4. Lihat [bukti dan batas pengujian](serah-terima.md). Skenario lainnya menjadi acuan untuk tahap selanjutnya. Gunakan waktu yang dapat diatur, respons portal lokal, dan adaptor AI simulasi agar hasil dapat diulang tanpa layanan berbayar. Pengujian portal nyata dan akun vendor perlu dilaporkan terpisah.
+U-01 sampai U-16, U-20 dan U-21 telah diuji secara lokal pada tahap 1 sampai 5. Lihat [bukti dan batas pengujian](serah-terima.md). Skenario lainnya menjadi acuan untuk tahap selanjutnya. Gunakan waktu yang dapat diatur, respons portal lokal, dan adaptor AI simulasi agar hasil dapat diulang tanpa layanan berbayar. Pengujian portal nyata dan akun vendor perlu dilaporkan terpisah.
 
 ## Impor, data dan tampilan
 

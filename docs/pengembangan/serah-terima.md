@@ -6,12 +6,23 @@
 
 | Bagian | Kondisi |
 | --- | --- |
-| Tahap | Tahap 1 sampai 4 lulus pengujian lokal. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
+| Tahap | Tahap 1 sampai 5 lulus pengujian lokal. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
 | Masukan | [Data.xlsx](../../Data/Data.xlsx) dibaca dari server. Teks sel menjadi URL sumber. B34 dilaporkan dan dilewati. [Inventaris](../sumber/inventaris.md) memuat pembanding. |
 | Hasil | [API](../../backend/openapi.json) dan [halaman Sumber](../../frontend/src/features/sources/SourcesPage.tsx) mendukung impor, daftar dan penambahan URL. Kunci unik PostgreSQL mencegah duplikasi. |
-| Batas | Pengambilan diuji dengan portal simulasi. Pekerja nyata belum dijalankan pada inventaris. Akses vendor belum diuji dengan akun asli. AI dan deployment belum tersedia. Gunakan hanya secara lokal. |
+| Batas | Pengambilan diuji dengan portal simulasi. Pekerja nyata belum dijalankan pada inventaris. Akses vendor belum diuji dengan akun asli. Adaptor DeepSeek baru diuji dengan respons tiruan. Deployment belum tersedia. Gunakan hanya secara lokal. |
 | Koordinasi | Ikuti [papan tugas](../agents/task-board.md) dan [commit atomik berbahasa Inggris](commit.md). Gunakan GPT Sol untuk subagen sesuai preferensi pengguna. Jika Sol tidak tersedia, sampaikan keterbatasan sebelum mengganti model. |
-| Langkah berikutnya | Tahap 5. Adaptor AI simulasi dan DeepSeek, antrean analisis, rekomendasi dan anggaran. |
+| Langkah berikutnya | Tahap 6. Compose lengkap, Nginx, cadangan, pemulihan dan uji beban 54 sumber. |
+
+## Bukti tahap 5
+
+Pada 17 Desember 2026, `make lint`, `make test` dan `make e2e` lulus di Linux. Hasilnya 181 tes backend, 26 tes frontend dan 12 tes browser. Tidak ada panggilan ke penyedia AI. Basis data pengembangan perlu `make setup` untuk migrasi 0006 dan 0007.
+
+| Uji | Hasil dan revisi |
+| --- | --- |
+| U-13 | `2e25469`. [Tes adaptor](../../backend/tests/ai/test_providers.py) menjalankan masukan yang sama pada simulasi dan format DeepSeek. Hasil rusak, versi asing, rujukan palsu dan kolom tambahan ditolak. |
+| U-14 | `0ccf379`, `c1f0a2c`. [Tes antrean](../../backend/tests/ai/test_analysis.py) memeriksa kuota habis, gangguan, batas anggaran, pergantian bulan, panggilan terputus dan penggunaan ulang hasil. Pencarian tetap berjalan selama analisis tertunda. |
+| U-15 | `5fa81c9`. [Tes aturan](../../backend/tests/ai/test_source_rules.py) memastikan rahasia sintetis tidak terkirim, usulan diuji pada detail dan aturan lama bertahan setelah usulan gagal. |
+| U-16 | Seluruh pemeriksaan berjalan tanpa kunci API. Salinan bersih diulang pada tahap 6. |
 
 ## Bukti tahap 4
 
