@@ -768,3 +768,77 @@ form p {
     padding: 22px;
   }
 }
+
+.global-search {
+  position: relative;
+  width: clamp(210px, 26vw, 380px);
+  min-width: 0;
+}
+.global-search input {
+  padding: 7px 10px 7px 36px;
+  color: var(--ink);
+  font-size: 13px;
+  background: var(--rail);
+}
+.global-search button {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 36px;
+  border-radius: 8px;
+}
+.global-search button:hover {
+  color: var(--accent);
+}
+@media (max-width: 1000px) {
+  header .crumb {
+    display: none;
+  }
+  header .global-search {
+    width: min(65%, 360px);
+  }
+}
+@media (max-width: 640px) {
+  header .global-search {
+    width: auto;
+    flex: 1;
+  }
+  header .grow,
+  header .divider {
+    display: none;
+  }
+  header .global-search input {
+    font-size: 12px;
+  }
+}
+.registration {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 580;
+  background: var(--hover);
+  color: var(--muted);
+  border-radius: 18px;
+  padding: 4px 10px;
+}
+.registration::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 100%;
+  background: currentColor;
+}
+.registration.open {
+  background: var(--ok-bg);
+  color: var(--green);
+}
+.registration.unknown,
+.registration.cancelled {
+  background: var(--warn-bg);
+  color: var(--danger);
+}
+.registration.upcoming {
+  background: var(--soft);
+  color: var(--accent);
+}

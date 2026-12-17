@@ -11,9 +11,11 @@ import {
   Moon,
   PanelLeft,
   Sun,
+  Search,
+  BriefcaseBusiness,
   X,
 } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 
 const sections = [
   { path: "/", name: "Semua sumber", icon: Globe2 },
@@ -21,10 +23,45 @@ const sections = [
   { path: "/manual", name: "Manual", icon: Link2 },
 ];
 
+function TenderSearch() {
+  const navigate = useNavigate();
+  const { pathname, search } = useLocation();
+  const term = pathname.startsWith("/tenders")
+    ? (new URLSearchParams(search).get("q") ?? "")
+    : "";
+  return (
+    <form
+      className="global-search"
+      role="search"
+      aria-label="Pencarian tender"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const q = String(
+          new FormData(event.currentTarget).get("q") ?? "",
+        ).trim();
+        navigate(q ? "/tenders?" + new URLSearchParams({ q }) : "/tenders");
+      }}
+    >
+      <input
+        key={term}
+        type="search"
+        name="q"
+        defaultValue={term}
+        placeholder="Cari tender, kode, instansi…"
+        aria-label="Cari tender"
+        maxLength={200}
+      />
+      <button aria-label="Cari di semua tender" title="Cari di semua tender">
+        <Search size={16} />
+      </button>
+    </form>
+  );
+}
+
 function Guide() {
   return (
     <Dialog.Root>
-      <Dialog.Trigger className="guide">
+      <Dialog.Trigger className="guide" aria-label="Panduan">
         <CircleHelp size={17} />
         <span>Panduan</span>
       </Dialog.Trigger>
@@ -32,10 +69,16 @@ function Guide() {
         <Dialog.Overlay className="overlay" />
         <Dialog.Content className="dialog">
           <BookOpen className="text-accent" size={26} />
-          <Dialog.Title>Panduan sumber</Dialog.Title>
+          <Dialog.Title>Panduan eProc</Dialog.Title>
           <Dialog.Description>
-            Simpan alamat portal pengadaan dalam satu daftar.
+            Kelola portal pengadaan dan telusuri paket yang sudah tersimpan.
           </Dialog.Description>
+          <h3>Semua tender</h3>
+          <p>
+            Cari judul, kode atau instansi di bagian atas halaman. Periksa
+            tenggat dan status asli di halaman detail. Paket berlabel contoh
+            adalah simulasi lokal.
+          </p>
           <h3>Impor Excel</h3>
           <p>
             Impor membaca kolom Link Eproc dari lembar List tender di Data.xlsx.
@@ -64,10 +107,13 @@ function Guide() {
 type Props = { children: ReactNode; counts?: number[] };
 
 export function Workspace({ children, counts }: Props) {
+  const { pathname } = useLocation();
   const [dark, setDark] = useState(
     () => localStorage.getItem("theme") === "dark",
   );
-  const [compact, setCompact] = useState(false);
+  const [compact, setCompact] = useState(
+    () => localStorage.getItem("sidebar") === "compact",
+  );
   const [open, setOpen] = useState(false);
   const theme = dark ? "Gunakan tema terang" : "Gunakan tema gelap";
   const nav = (
@@ -76,7 +122,17 @@ export function Workspace({ children, counts }: Props) {
         <img src="/mark.svg" alt="" width="33" height="33" />
         <span>eProc</span>
       </div>
-      <nav aria-label="Daftar sumber">
+      <nav aria-label="Navigasi utama">
+        <p className="nav-caption">Pengadaan</p>
+        <NavLink
+          to="/tenders"
+          title="Semua tender"
+          aria-label="Semua tender"
+          onClick={() => setOpen(false)}
+        >
+          <BriefcaseBusiness size={18} />
+          <span>Semua tender</span>
+        </NavLink>
         <p className="nav-caption">Sumber pengadaan</p>
         {sections.map(({ path, name, icon: Icon }, i) => (
           <NavLink
@@ -112,7 +168,10 @@ export function Workspace({ children, counts }: Props) {
           <button
             className="icon desktop-toggle"
             aria-label={compact ? "Perluas navigasi" : "Ciutkan navigasi"}
-            onClick={() => setCompact(!compact)}
+            onClick={() => {
+              localStorage.setItem("sidebar", compact ? "full" : "compact");
+              setCompact(!compact);
+            }}
           >
             <PanelLeft />
           </button>
@@ -140,8 +199,15 @@ export function Workspace({ children, counts }: Props) {
           <span className="divider" />
           <span className="crumb">Ruang kerja</span>
           <ChevronRight size={15} className="crumb" />
-          <strong>Sumber</strong>
+          <strong className="crumb">
+            {pathname === "/tenders"
+              ? "Semua tender"
+              : pathname.startsWith("/tenders/")
+                ? "Detail tender"
+                : "Sumber"}
+          </strong>
           <div className="grow" />
+          <TenderSearch />
           <Guide />
           <button
             className="icon"

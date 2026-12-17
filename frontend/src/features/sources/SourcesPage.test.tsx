@@ -52,7 +52,10 @@ describe("Sumber", () => {
       await screen.findByRole("link", { name: /example.org/ }),
     ).toHaveAttribute("href", source.url);
     expect(screen.getByText("Belum diperiksa")).toBeVisible();
-    await user.type(screen.getByRole("searchbox"), "unknown");
+    await user.type(
+      screen.getByRole("searchbox", { name: "Cari sumber" }),
+      "unknown",
+    );
     expect(screen.getByText("Tidak ada sumber yang cocok")).toBeVisible();
     await user.click(screen.getByText("Lihat semua sumber"));
     expect(screen.getByText("example.org")).toBeVisible();
