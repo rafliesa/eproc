@@ -1,0 +1,59 @@
+# Kontrak antarperan
+
+[Panduan agen](README.md) · [Kepemilikan](ownership.md) · [Papan tugas](task-board.md) · [Arsitektur](../teknis/arsitektur.md)
+
+**Usulan untuk implementasi.** Nama rute dan kolom di bawah memberi Frontend, Backend dan QA contoh yang sama untuk memulai. Belum ada API yang berjalan. Saat T1-01, Backend menerbitkan skema OpenAPI dari FastAPI beserta contoh. Setelah diperiksa bersama, gunakan skema itu sebagai acuan bentuk data dan [skenario penerimaan](../pengembangan/pengujian.md) sebagai acuan perilaku.
+
+## Tahap 1 · Sumber
+
+| Operasi | Masukan | Hasil |
+| --- | --- | --- |
+| `POST /api/sources/import` | Tanpa badan permintaan. Aplikasi membaca [workbook bawaan](../../Data/Data.xlsx). | HTTP 200 dengan jumlah sumber baru, sumber yang sudah ada, dan daftar kesalahan baris. |
+| `GET /api/sources` | Tanpa parameter untuk daftar awal | HTTP 200 dengan `items` yang memuat semua sumber tersimpan. |
+| `POST /api/sources` | Objek JSON dengan satu kolom `url` | HTTP 201 untuk entri baru atau 200 untuk entri lama. Keduanya mengembalikan satu objek sumber dengan ID stabil. |
+
+Contoh daftar berisi satu sumber sintetis. `id` berupa string yang tidak perlu ditafsirkan klien. `source_number` bernilai `null` untuk sumber manual tanpa nomor Excel.
+
+```json
+{
+  "items": [
+    {"id": "s1", "source_number": 19, "url": "https://example.org/pengadaan?tahun=2026#/daftar"}
+  ]
+}
+```
+
+Daftar kosong menghasilkan `{"items":[]}`. Contoh penambahan yang mengembalikan sumber yang sama dengan HTTP 200 adalah `{"url":"https://example.org/pengadaan?tahun=2026#/daftar"}`. Kirim URL lengkap di badan JSON agar fragmen sampai ke API. Terapkan [aturan normalisasi](../sumber/pengambilan.md) yang sama pada kedua jalur. Tahap ini hanya menyimpan sumber dengan label “Belum diperiksa”. Pengambilan dari URL tambahan dimulai pada tahap 3.
+
+Contoh impor pertama ke basis data kosong dengan sumber valid dan satu kesalahan baris.
+
+```json
+{
+  "created": 54,
+  "existing": 0,
+  "errors": [{"cell": "B34", "source_number": 33, "code": "invalid_url"}]
+}
+```
+
+Pada impor kedua, `created` menjadi 0, `existing` menjadi 54, dan kesalahan B34 tetap dilaporkan. Jika seluruh baris valid, `errors` berupa daftar kosong. Jika transaksi gagal, batalkan perubahan dan laporkan kegagalan layanan. Jangan menghitung baris yang belum tersimpan sebagai berhasil.
+
+Contoh galat ketika penyimpanan tidak tersedia, HTTP 503.
+
+```json
+{"error": {"code": "storage_unavailable", "message": "Penyimpanan sementara tidak tersedia."}}
+```
+
+URL manual yang tidak valid menghasilkan HTTP 422 dengan bentuk galat yang sama dan kode `invalid_url`. Tampilkan masalah input di formulir. Saat layanan gagal, pertahankan data terakhir jika tersedia. Jangan menampilkan jalur lokal, isi rahasia, atau detail internal galat.
+
+## Kontrak tahap lanjutan
+
+| Pengirim → penerima | Data dan aturan yang harus disepakati sebelum integrasi | Bukti minimum |
+| --- | --- | --- |
+| Scraper → Backend | ID sumber, URL daftar, kode atau tautan stabil, nilai teramati, waktu dan bukti asal, cakupan, diagnosis aman, posisi lanjut. Gunakan [empat hasil pemeriksaan](../sumber/pengambilan.md). | Contoh lengkap, kosong terkonfirmasi, parsial, terkunci dan gagal. Nilai lama bertahan bila pembacaan gagal. |
+| Backend → Frontend | ID paket, status asli, status pendaftaran, tenggat beserta ketelitian, tautan resmi, asal informasi dan [nilai yang belum diketahui](../teknis/model-data.md). | Status bertentangan, HPS kosong dan detail terkunci. Filter tetap tersedia saat kembali dari detail. |
+| Backend → Scraper | ID sumber, batas penelusuran, versi aturan, posisi lanjut dan referensi sesi bila diizinkan. | Pengalihan di luar izin berhenti. Sesi antarportal terisolasi. |
+| Backend, Scraper ↔ AI | [Kontrak AI](../teknis/ai.md) berversi dengan bukti tersaring. Usulan aturan diuji Scraper sebelum diaktifkan Backend. | Respons tiruan dua format, bukti palsu, batas biaya tercapai dan aturan gagal. |
+| Frontend, Backend → DevOps → QA | Versi runtime, lockfile, perintah, variabel tanpa rahasia, migrasi, port dan kondisi siap layanan sesuai [lingkungan](../operasi/lingkungan.md). | Petunjuk yang bisa diulang dari salinan bersih dan hasil kedua mode saat tahap 6. |
+
+## Perubahan kontrak
+
+Pemohon menuliskan tugas, bentuk lama dan baru, alasan, dampak pada konsumen, dan contoh uji. Koordinator mencatat keputusan serta urutan pembaruan. Untuk API, Backend memperbarui skema, contoh serta tes, lalu Frontend menyesuaikan klien dan QA memeriksa respons aktual. Jika perubahan memutus kompatibilitas, tahan integrasi konsumen yang terdampak sampai kedua sisi cocok. Perbarui dokumen acuan pada perubahan yang sama.

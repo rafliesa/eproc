@@ -1,0 +1,49 @@
+# Pengambilan tender
+
+[Indeks](../README.md) · [Inventaris](inventaris.md) · [Model data](../teknis/model-data.md) · [Keamanan](../operasi/keamanan.md)
+
+## 1. Masukkan sumber
+
+Impor dan formulir URL menggunakan validasi yang sama. Untuk berkas awal, baca kolom `No` dan `Link Eproc` dari `List tender`. Abaikan baris kosong, baca URL dari teks sel, dan laporkan kesalahan per baris. Simpan nomor asal untuk audit. Jangan mengeksekusi rumus atau instruksi di sel.
+
+Pertahankan URL asli yang aman. Untuk mendeteksi duplikat, rapikan spasi luar serta kapitalisasi skema dan nama host. Pertahankan jalur, parameter yang bermakna, dan fragmen rute. Satu domain dapat memuat beberapa daftar berbeda. Impor ulang tidak boleh menimpa konfigurasi yang sudah lolos uji.
+
+## 2. Temukan dan validasi daftar
+
+1. Periksa alamat dan tujuan pengalihan sesuai [aturan akses](../operasi/keamanan.md). Gunakan akses publik terlebih dahulu.
+2. Cari pola yang sudah dikenal, data terstruktur yang diizinkan, atau tautan seperti “Daftar Lelang”, “Pengadaan” dan “Procurement”. Bedakan daftar peluang, berita pemenang, dan pengumuman pembatalan.
+3. Bila halaman memerlukan JavaScript, gunakan browser dalam sesi terisolasi. Batasi kedalaman, waktu, halaman, dan domain yang dikunjungi. Catat jika batas menghentikan penelusuran.
+4. Untuk struktur baru, AI boleh mengusulkan aturan pembacaan dari sampel yang sudah disaring. Hanya terima aturan deklaratif yang dapat divalidasi, seperti lokasi kolom, tautan detail, dan cara berpindah halaman.
+5. Bandingkan hasil dengan sampel sumber. Periksa judul, identitas paket, tautan, tanggal dan setidaknya satu detail jika tersedia. Uji halaman kedua jika ada. Daftar kosong memerlukan indikator kosong yang jelas. Bila tanpa contoh paket, tandai ekstraksi detail belum teruji.
+6. Simpan versi aturan yang lolos. Jika gagal, simpan diagnosis dan versi terakhir yang berfungsi. Hindari perubahan otomatis yang menghapus data lama.
+
+## 3. Tangani akses vendor
+
+| Kondisi | Perilaku aplikasi |
+| --- | --- |
+| Daftar dan detail publik | Ambil keduanya tanpa akun. |
+| Daftar publik, sebagian detail terkunci | Simpan data publik dan tandai detail terbatas. Lanjutkan pemeriksaan daftar. |
+| Seluruh portal meminta akun | Tampilkan “Perlu akun” beserta tautan resmi. Lanjutkan setelah pengguna menghubungkan akun yang sah. |
+| Sesi kedaluwarsa atau verifikasi interaktif | Hentikan bagian yang membutuhkan autentikasi. Minta pengguna menyelesaikan login di portal resmi. |
+| Akses ditolak atau otomasi tidak diizinkan | Hentikan akses otomatis untuk bagian tersebut dan catat alasan. |
+
+Tidak ada akun vendor saat awal proyek. Gunakan simulasi untuk pengujian login. Klaim keberhasilan akses nyata hanya setelah pemeriksaan dengan akun yang diizinkan.
+
+## 4. Jalankan siklus enam jam
+
+- Jadwalkan per sumber dengan waktu mulai yang tersebar. Kunci pekerjaan per sumber agar dua siklus tidak menulis bersamaan.
+- Ikuti halaman berikutnya sampai selesai. Deteksi halaman berulang dan simpan posisi lanjut jika proses terputus.
+- Simpan paket dari daftar sebelum memproses detail. Ambil detail baru, berubah, belum lengkap, atau perlu pemeriksaan ulang menjelang tenggat.
+- Catat perubahan per paket dan antrekan analisis setelah penyimpanan berhasil. Hindari analisis ulang bila isi yang relevan masih identik.
+- Bedakan hasil pemeriksaan dengan jumlah paket baru. Satu pemeriksaan bisa berhasil walaupun tidak ada paket baru.
+
+## 5. Nyatakan hasil dengan tepat
+
+| Hasil | Kapan dipakai | Tindak lanjut |
+| --- | --- | --- |
+| `complete` | Seluruh cakupan yang ditetapkan berhasil diperiksa, termasuk daftar kosong yang terkonfirmasi. | Perbarui waktu sukses penuh. |
+| `partial` | Ada hasil tetapi halaman, dokumen wajib, atau detail belum lengkap. | Simpan hasil dan bagian yang perlu dilanjutkan. |
+| `access_required` | Akses wajib menghalangi seluruh pemeriksaan. | Tunggu tindakan pengguna. |
+| `failed` | Tidak ada hasil tepercaya, misalnya struktur berubah atau koneksi gagal. | Pertahankan data lama dan catat penyebab. |
+
+Percobaan ulang terbatas berlaku untuk gangguan sementara. Ikuti waktu tunggu yang diberikan portal. Jika paket menghilang dari daftar, jangan langsung tandai selesai. Periksa detail atau tandai status belum terkonfirmasi.
