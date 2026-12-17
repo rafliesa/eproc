@@ -8,6 +8,7 @@
 | --- | --- |
 | Tahap | [Stack](../teknis/stack.md), [lingkungan](../operasi/lingkungan.md) dan [arah antarmuka](../produk/antarmuka.md) telah disepakati dalam D-08 sampai D-10. Belum ada kode aplikasi, dependensi proyek, migrasi, atau deployment. |
 | Koordinasi | [Panduan Agent Swarm](../agents/README.md) tersedia sesuai D-11. Ada tujuh peran. [Papan tugas](../agents/task-board.md) mencatat urutan kerja dan prasyarat. Nama rute dan contoh respons di [kontrak antarperan](../agents/contracts.md) masih berupa usulan. |
+| Riwayat Git | Ikuti [panduan commit atomik](commit.md) sesuai D-12. Dalam ruang kerja bersama, koordinator memisahkan hasil agen per tujuan dan memeriksa isi setiap commit. |
 | Preferensi subagen | Pengguna meminta GPT Sol untuk subagen. Pada sesi penyusunan panduan, tiga subagen memakai `gpt-6.2-sol`. Pilihan ini berlaku untuk delegasi pengembangan, terpisah dari penyedia AI aplikasi. Jika Sol tidak tersedia, sampaikan keterbatasan sebelum mengganti model. |
 | Masukan | [Data/Data.xlsx](../../Data/Data.xlsx) tersedia. Lihat [inventaris](../sumber/inventaris.md) untuk nomor sumber dan keterbatasan observasi. |
 | Sudah diperiksa | Struktur workbook, 54 URL unik, satu entri angka di B34, serta kecocokan tautan inventaris dengan kolom B. Pemeriksaan dokumentasi mencakup tautan internal, contoh JSON, 32 tugas tanpa siklus dependensi dan pemetaan seluruh 22 skenario ke tahap penerimaan. |
@@ -31,6 +32,7 @@ Salin bagian berikut untuk mencatat pekerjaan yang substansial. Simpan bukti rin
 
 - Kebutuhan dan tahap terkait
 - Perubahan beserta jalur berkas relatif
+- Hash dan tujuan tiap commit yang sudah dibuat, beserta hasil verifikasinya
 - Keputusan baru dan alasan
 - Perintah verifikasi, lingkungan, ID uji dan hasil aktual
 - Bagian yang belum diuji atau masih terhambat

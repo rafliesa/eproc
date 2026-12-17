@@ -29,5 +29,6 @@ Instruksi ini dapat disalin sebagai teks biasa. Belum ada perintah otomatis untu
 1. Baca [posisi terakhir](../pengembangan/serah-terima.md), baris tugas beserta prasyaratnya, dan panduan peran.
 2. Baca [pembagian berkas](ownership.md) dan bagian [kontrak](contracts.md) yang dipakai. Ikuti [batas akses](../operasi/keamanan.md).
 3. Gunakan [kebutuhan](../produk/kebutuhan.md) dan [skenario penerimaan](../pengembangan/pengujian.md) sebagai acuan hasil. Jika berkas berbeda dari papan, laporkan selisihnya sebelum menimpa pekerjaan.
+4. Ikuti [panduan commit atomik](../pengembangan/commit.md). Di ruang kerja bersama, setiap spesialis menyerahkan kelompok perubahan per tujuan kepada koordinator yang mengelola staging dan commit.
 
 Pilihan model untuk agen pengembangan berlaku pada penugasan. Penyedia [AI aplikasi](../teknis/ai.md) diatur terpisah. Proses pengembangan ini tidak menambah layanan di VPS.

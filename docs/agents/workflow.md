@@ -10,6 +10,14 @@
 4. **Gabungkan hasil.** Koordinator memeriksa perubahan per jalur dan hasil uji. Satukan kontrak serta migrasi sebelum menghubungkan konsumen. QA mengulang alur gabungan dengan masukan yang sama. Jika gagal, buka kembali tugas penyebab dan tunda tugas yang bergantung pada hasil itu.
 5. **Tutup atau lanjutkan.** Koordinator mencatat bukti dan memperbarui [serah terima](../pengembangan/serah-terima.md). Ambil tugas siap berikutnya dalam lingkup permintaan. Pada batas tahap, periksa semua syarat di [rencana](../pengembangan/rencana.md).
 
+## Commit saat agen bekerja paralel
+
+Ikuti [panduan commit atomik](../pengembangan/commit.md) saat menyusun dan mengintegrasikan hasil. Pisahkan perubahan berdasarkan tujuan meskipun dikerjakan oleh agen yang sama.
+
+- **Ruang kerja bersama.** Semua agen memakai indeks Git yang sama. Hanya koordinator yang melakukan staging dan commit. Spesialis menyerahkan daftar jalur atau bagian perubahan per tujuan beserta bukti uji. Pastikan penulis sudah selesai mengubah bagian yang akan dipilih.
+- **Salinan kerja terpisah.** Jika penugasan mencakup commit, spesialis menyerahkan hash berurutan, prasyarat dan hasil uji per commit. Koordinator mempertahankan batas perubahan saat integrasi.
+- **Satu perubahan lintas peran.** Jika perubahan kontrak API dan pembaruan klien harus masuk bersamaan agar aplikasi tetap berfungsi, satukan keduanya dengan tes terkait. Perubahan tampilan yang berdiri sendiri masuk commit terpisah.
+
 ## Format penugasan
 
 ```text
@@ -19,6 +27,7 @@ Baca               docs/agents/frontend.md, docs/agents/contracts.md, hasil T1-0
 Tulis              frontend/ termasuk uji dan berkas kunci JavaScript
 Masukan            Contoh OpenAPI dari Backend, respons tiruan untuk uji komponen
 Verifikasi         U-01 dan U-02 pada UI. Uji gabungan pada T1-07.
+Commit             Pisahkan tampilan hasil impor dan formulir tambah URL bila keduanya bisa diuji sendiri.
 Batas              Tanpa akses portal, API berbayar atau perubahan skema backend
 Kembalikan         Jalur perubahan, perintah, hasil, hambatan dan kebutuhan integrasi
 ```
@@ -28,6 +37,7 @@ Kembalikan         Jalur perubahan, perintah, hasil, hambatan dan kebutuhan inte
 ```text
 ID tugas, peran, tanggal, revisi atau keadaan awal
 Berkas berubah dan hasil yang bisa dipakai peran berikutnya
+Usulan judul dan bagian perubahan per commit, prasyarat, hash jika sudah dibuat
 Perintah yang dijalankan, lingkungan serta data uji
 ID uji, hasil yang diharapkan, hasil aktual, lulus/gagal/belum diuji
 Hambatan, dampak, cara mengulang dan usulan pemilik tindak lanjut

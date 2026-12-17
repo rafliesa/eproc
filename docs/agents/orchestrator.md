@@ -20,5 +20,6 @@ Bila impor kedua membuat duplikat, kirim bukti ke Backend. Frontend tetap dapat 
 
 1. Bandingkan laporan tiap spesialis dengan perubahan aktual. Periksa migrasi, lockfile, cakupan berkas, kontrak, dan kemungkinan kebocoran data.
 2. Minta pemilik memperbaiki penyimpangan. Jalankan pengujian gabungan di lingkungan terisolasi dan cocokkan hasil dengan [skenario penerimaan](../pengembangan/pengujian.md).
-3. Perbarui papan, [serah terima](../pengembangan/serah-terima.md), dan panduan menjalankan proyek bila sudah terbukti. Pisahkan bukti lokal, portal nyata, dan pengukuran VPS.
-4. Laporkan hasil yang bisa digunakan, uji yang gagal atau belum berjalan, dan tugas berikut yang siap. Tutup tahap hanya ketika syarat pada [rencana](../pengembangan/rencana.md) terpenuhi.
+3. Saat membuat commit, periksa [batas tiap perubahan](../pengembangan/commit.md) dan urutkan berdasarkan prasyarat. Ikuti [pembagian tanggung jawab Git](workflow.md) sesuai jenis ruang kerja. Pastikan hasil agen lain tidak ikut masuk tanpa sengaja.
+4. Perbarui papan, [serah terima](../pengembangan/serah-terima.md), dan panduan menjalankan proyek bila sudah terbukti. Pisahkan bukti lokal, portal nyata, dan pengukuran VPS.
+5. Laporkan hasil yang bisa digunakan, uji yang gagal atau belum berjalan, dan tugas berikut yang siap. Tutup tahap hanya ketika syarat pada [rencana](../pengembangan/rencana.md) terpenuhi.
