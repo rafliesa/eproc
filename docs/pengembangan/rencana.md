@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Keputusan](keputusan.md) · [Pengujian](pengujian.md) · [Serah terima](serah-terima.md)
 
-Urutan ini adalah usulan untuk membuktikan fungsi secara bertahap. Tahap 1 dan 2 selesai secara lokal pada 17 Desember 2026. Lihat [bukti pelaksanaan](serah-terima.md). Tahap 3 sampai 6 masih terbuka. Kode uji merujuk ke [skenario penerimaan](pengujian.md).
+Urutan ini adalah usulan untuk membuktikan fungsi secara bertahap. Tahap 1 sampai 3 selesai secara lokal pada 17 Desember 2026. Lihat [bukti pelaksanaan](serah-terima.md). Tahap 4 sampai 6 masih terbuka. Kode uji merujuk ke [skenario penerimaan](pengujian.md).
 
 Gunakan [papan tugas Agent Swarm](../agents/task-board.md) untuk melihat penanggung jawab, dependensi dan status pelaksanaan tiap tahap. Kriteria penerimaan tahap tetap mengacu pada tabel di bawah.
 

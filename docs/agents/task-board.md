@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Alur kerja](workflow.md) · [Kontrak](contracts.md) · [Tahap proyek](../pengembangan/rencana.md) · [Uji penerimaan](../pengembangan/pengujian.md)
 
-**17 Desember 2026.** Tahap 1 dan 2 selesai secara lokal. T3-01 dan T3-02 sedang berjalan. Batas satu putaran adalah tiga spesialis aktif.
+**17 Desember 2026.** Tahap 1 sampai 3 selesai secara lokal. T4-01 sedang berjalan. Batas satu putaran adalah tiga spesialis aktif.
 
 ## Cara membaca dan memperbarui
 
@@ -40,16 +40,16 @@ T1-04 dan T1-05 bisa berjalan bersamaan. Koordinator memeriksa contoh respons se
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T3-01 | Scraper · Sol | T2-06 | Penemuan daftar dari URL, pagination, artikel, PDF, browser dan pembatasan tujuan koneksi | U-07, U-08, U-10 | Aktif |
-| T3-02 | Backend · Sol | T2-06 | Pemeriksaan awal dari URL, antrean persisten, kunci per sumber, jadwal enam jam dan API cakupan | U-07, U-09, U-10 | Aktif |
-| T3-03 | Frontend | T3-02 | Tampilkan cakupan, waktu sukses, kegagalan dan langkah lanjutan per sumber | U-07, U-08 | Menunggu |
-| T3-04 | QA | T3-01, T3-02, T3-03 | Uji dua halaman, siklus berulang, pengalihan, sumber gagal dan empat jadwal per sumber sehat selama 24 jam | U-07, U-08, U-09, U-10 | Menunggu |
+| T3-01 | Scraper · Sol | T2-06 | Penemuan daftar dari URL, pagination, artikel, PDF, browser dan pembatasan tujuan koneksi | U-07, U-08, U-10 | [Selesai](../pengembangan/serah-terima.md) |
+| T3-02 | Backend · Sol | T2-06 | Pemeriksaan awal dari URL, antrean persisten, kunci per sumber, jadwal enam jam dan API cakupan | U-07, U-09, U-10 | [Selesai](../pengembangan/serah-terima.md) |
+| T3-03 | Frontend · koordinator | T3-02 | Tampilkan cakupan, waktu sukses, kegagalan dan langkah lanjutan per sumber | U-07, U-08 | [Selesai](../pengembangan/serah-terima.md) |
+| T3-04 | QA · koordinator | T3-01, T3-02, T3-03 | Uji dua halaman, siklus berulang, pengalihan, sumber gagal dan empat jadwal per sumber sehat selama 24 jam | U-07, U-08, U-09, U-10 | [Selesai](../pengembangan/serah-terima.md) |
 
 ## Tahap 4 · Akses vendor
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T4-01 | Backend | T3-04 | Login aplikasi internal, referensi sesi vendor, pencabutan dan API status akses | U-11, U-12 | Menunggu |
+| T4-01 | Backend · Sol dan koordinator | T3-04 | Login aplikasi internal, referensi sesi vendor, pencabutan dan API status akses | U-11, U-12 | Aktif |
 | T4-02 | Scraper | T4-01 | Sesi terisolasi, hasil publik saat detail terkunci dan penghentian saat verifikasi interaktif | U-11, U-12 | Menunggu |
 | T4-03 | Frontend | T4-01 | Login, informasi bagian terkunci serta tindakan putus dan hubungkan ulang akun | U-11, U-12 | Menunggu |
 | T4-04 | QA | T4-02, T4-03 | Uji anonim, sesi kedaluwarsa dan isolasi dua portal simulasi. Laporkan akses nyata secara terpisah | U-11, U-12 | Menunggu |

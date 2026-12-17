@@ -6,12 +6,25 @@
 
 | Bagian | Kondisi |
 | --- | --- |
-| Tahap | Tahap 1 dan 2 lulus pengujian lokal. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
+| Tahap | Tahap 1 sampai 3 lulus pengujian lokal. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
 | Masukan | [Data.xlsx](../../Data/Data.xlsx) dibaca dari server. Teks sel menjadi URL sumber. B34 dilaporkan dan dilewati. [Inventaris](../sumber/inventaris.md) memuat pembanding. |
 | Hasil | [API](../../backend/openapi.json) dan [halaman Sumber](../../frontend/src/features/sources/SourcesPage.tsx) mendukung impor, daftar dan penambahan URL. Kunci unik PostgreSQL mencegah duplikasi. |
-| Batas | Paket contoh memakai halaman sintetis. Belum ada pembacaan portal secara langsung, autentikasi, penjadwal, analisis AI atau deployment. Gunakan hanya secara lokal. Validasi URL tahap 1 tidak melakukan resolusi DNS. Sebelum mengaktifkan koneksi keluar, implementasikan [pemeriksaan tujuan koneksi](../operasi/keamanan.md) termasuk pengalihan. |
+| Batas | Pengambilan diuji dengan portal simulasi. Pekerja nyata belum dijalankan pada inventaris. Login, akun vendor, AI dan deployment belum tersedia. Gunakan hanya secara lokal. |
 | Koordinasi | Ikuti [papan tugas](../agents/task-board.md) dan [commit atomik berbahasa Inggris](commit.md). Gunakan GPT Sol untuk subagen sesuai preferensi pengguna. Jika Sol tidak tersedia, sampaikan keterbatasan sebelum mengganti model. |
-| Langkah berikutnya | Lanjutkan T3-01 dan T3-02 untuk pembacaan beberapa jenis halaman, pembatasan jaringan serta antrean enam jam. |
+| Langkah berikutnya | Tahap 4. Pisahkan login internal dan sesi vendor menggunakan portal simulasi. |
+
+## Bukti tahap 3
+
+Pada 17 Desember 2026, `make lint`, `make test` dan `make e2e` lulus di Linux. Hasilnya 106 tes backend, 19 tes frontend dan 9 tes browser. Basis data pengujian memakai PostgreSQL sementara. Uji browser menjalankan Chrome lokal. Seluruh isi portal berasal dari data sintetis.
+
+| Uji | Hasil dan revisi |
+| --- | --- |
+| U-07 | `faa4424`, `7448411`, `5ea6b06`, `f16b200`, `00ab15a`. Dependensi serta format hasil terkunci. [Uji penemuan](../../backend/tests/scraping/test_discovery.py) membaca dua halaman, dua paket, jadwal dan teks PDF. Detail menampilkan tautan resmi. |
+| U-08 | `a4c1f2c`, `825ed4a`. [Chrome](../../backend/tests/scraping/test_browser.py) membaca tabel setelah permintaan JavaScript. Perulangan dan dokumen rusak menghasilkan cakupan parsial. Halaman tanpa indikator kosong gagal. |
+| U-09 | `cb7ad74`, `8fc7e8b`, `2e80847`, `2fc5080`. [Jam simulasi](../../backend/tests/test_jobs.py) menghasilkan empat pemeriksaan tiap sumber dalam 24 jam. Dua pekerja tidak mengambil sumber yang sama. [Uji integrasi](../../backend/tests/test_pipeline.py) melewati pendaftaran URL, antrean, penelusuran, pencarian, dan kegagalan berikutnya. Browser membuka rincian cakupan. |
+| U-10 | `830e60d`. Sebanyak 33 [tes transport](../../backend/tests/scraping/test_transport.py) memeriksa pembatasan tujuan, pengalihan, alamat DNS, batas waktu, ukuran dan diagnosis tanpa koneksi eksternal. |
+
+Lihat [batas implementasi](../sumber/pengambilan.md) untuk mekanisme pengulangan pekerjaan yang terputus dan batas cakupan dokumen. Penerimaan ini tidak mengukur kapasitas VPS atau keberhasilan pada 54 portal asli.
 
 ## Bukti tahap 2
 
