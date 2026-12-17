@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Kepemilikan](ownership.md) · [Papan tugas](task-board.md) · [Arsitektur](../teknis/arsitektur.md)
 
-**Usulan untuk implementasi.** Nama rute dan kolom di bawah memberi Frontend, Backend dan QA contoh yang sama untuk memulai. Belum ada API yang berjalan. Saat T1-01, Backend menerbitkan skema OpenAPI dari FastAPI beserta contoh. Setelah diperiksa bersama, gunakan skema itu sebagai acuan bentuk data dan [skenario penerimaan](../pengembangan/pengujian.md) sebagai acuan perilaku.
+**Tahap 1 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat tiga operasi sumber dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
 
 ## Tahap 1 · Sumber
 
@@ -34,7 +34,7 @@ Contoh impor pertama ke basis data kosong dengan sumber valid dan satu kesalahan
 }
 ```
 
-Pada impor kedua, `created` menjadi 0, `existing` menjadi 54, dan kesalahan B34 tetap dilaporkan. Jika seluruh baris valid, `errors` berupa daftar kosong. Jika transaksi gagal, batalkan perubahan dan laporkan kegagalan layanan. Jangan menghitung baris yang belum tersimpan sebagai berhasil.
+Jika pengguna menyimpan URL manual lebih dahulu, impor mengisi nomor Excel yang belum ada dan mempertahankan ID serta URL asli. Pada impor kedua, `created` menjadi 0, `existing` menjadi 54, dan kesalahan B34 tetap dilaporkan. Jika seluruh baris valid, `errors` berupa daftar kosong. Jika transaksi gagal, batalkan perubahan dan laporkan kegagalan layanan. Jangan menghitung baris yang belum tersimpan sebagai berhasil.
 
 Contoh galat ketika penyimpanan tidak tersedia, HTTP 503.
 

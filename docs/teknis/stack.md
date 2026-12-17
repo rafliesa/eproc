@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Arsitektur](arsitektur.md) · [Lingkungan](../operasi/lingkungan.md) · [Keputusan](../pengembangan/keputusan.md)
 
-**Disepakati pada 17 Desember 2026.** Proyek menggunakan satu repositori dan arsitektur *modular monolith*. API, penjadwal, dan pekerja memakai modul Python yang sama dalam proses terpisah. Versi paket akan ditetapkan dan dikunci saat implementasi.
+**Disepakati pada 17 Desember 2026.** Proyek menggunakan satu repositori dan arsitektur *modular monolith*. API, penjadwal, dan pekerja memakai modul Python yang sama dalam proses terpisah. Dependensi tahap 1 dikunci di [uv.lock](../../backend/uv.lock) dan [pnpm-lock.yaml](../../frontend/pnpm-lock.yaml). Lihat [lingkungan lokal](../operasi/lingkungan.md) untuk versi yang diuji. Teknologi untuk tahap berikutnya ditambahkan saat diperlukan.
 
 ## Antarmuka
 
@@ -22,6 +22,7 @@ Vite menghasilkan berkas statis untuk Nginx. Aplikasi web mengakses REST API unt
 | Tanggung jawab | Pilihan |
 | --- | --- |
 | API dan kontrak | Python, FastAPI, Pydantic, OpenAPI |
+| Pembacaan Excel | openpyxl dalam mode baca-saja |
 | Akses data dan migrasi | PostgreSQL, Psycopg, SQLAlchemy, Alembic |
 | Penjadwalan dan antrean | APScheduler dan tabel pekerjaan PostgreSQL |
 | Pengambilan dan pembacaan HTML | HTTPX dan Selectolax |
@@ -52,5 +53,5 @@ APScheduler menentukan waktu pekerjaan. PostgreSQL menyimpan antrean dan status 
 
 1. Perbarui kebutuhan dan sepakati kontrak OpenAPI sebelum menghubungkan fitur frontend dan backend. Sertakan contoh respons sukses, kosong, parsial dan gagal.
 2. Simpan `pnpm-lock.yaml` dan `uv.lock` di repositori bersama versi runtime yang digunakan. Sediakan contoh konfigurasi tanpa rahasia.
-3. Gunakan Makefile untuk perintah bersama. Target awal yang direncanakan adalah `make setup`, `make dev`, `make lint`, `make test`, dan `make build`. Dokumentasikan perintah dasarnya agar dapat dijalankan langsung. Target ini belum tersedia.
+3. [Makefile](../../Makefile) menyediakan `make setup`, `make dev`, `make lint`, `make test`, `make build` dan `make e2e`. Perbarui [perintah dasar](../operasi/lingkungan.md) jika target berubah.
 4. Catat keputusan arsitektur beserta alasan dan dampaknya di [catatan keputusan](../pengembangan/keputusan.md). Gunakan skenario uji dan bukti yang dapat diulang dari terminal tanpa integrasi agen.

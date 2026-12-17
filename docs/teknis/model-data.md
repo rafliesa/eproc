@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Pengambilan tender](../sumber/pengambilan.md) · [Skenario uji](../pengembangan/pengujian.md)
 
-Nama berikut menjelaskan konsep internal. Skema fisik PostgreSQL akan dijabarkan melalui model SQLAlchemy dan migrasi Alembic sesuai [stack teknologi](stack.md).
+Nama berikut menjelaskan konsep internal. Tahap 1 memakai [model SQLAlchemy](../../backend/app/models.py) dan [migrasi sumber](../../backend/migrations/versions/0001_create_sources.py). Tabel `sources` memuat UUID, URL, nomor asal Excel yang boleh kosong, dan kunci unik SHA-256 dari URL yang dinormalisasi. Status pengambilan dan entitas lanjutan di bawah masih direncanakan.
 
 ## Entitas minimum
 
