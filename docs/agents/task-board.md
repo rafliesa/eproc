@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Alur kerja](workflow.md) · [Kontrak](contracts.md) · [Tahap proyek](../pengembangan/rencana.md) · [Uji penerimaan](../pengembangan/pengujian.md)
 
-**Posisi awal, 17 Desember 2026.** Implementasi belum dimulai. Jika tahap 1 diminta, mulai dengan **T1-01, T1-02 dan T1-03**. Ketiganya dapat berjalan bersamaan. Batas satu putaran adalah tiga spesialis aktif.
+**17 Desember 2026.** Tahap 1 selesai secara lokal. T2-01 siap saat tahap 2 diminta. Batas satu putaran adalah tiga spesialis aktif.
 
 ## Cara membaca dan memperbarui
 
@@ -15,13 +15,13 @@
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T1-01 | Backend | — | Proyek FastAPI dengan versi Python dan lockfile, skema OpenAPI serta contoh [tiga operasi sumber](contracts.md) | U-01, U-02, U-16 | Siap |
-| T1-02 | DevOps | — | PostgreSQL lokal melalui Docker, konfigurasi contoh tanpa rahasia, perintah mulai dan pembersihan data uji terisolasi | U-16 | Siap |
-| T1-03 | QA | — | Kasus uji untuk dua kali impor, B34, URL dengan fragmen atau parameter dan pengajuan ulang. Gunakan [inventaris](../sumber/inventaris.md) sebagai pembanding | U-01, U-02 | Siap |
-| T1-04 | Backend | T1-01, T1-02 | Migrasi, impor workbook, daftar dan penambahan URL dengan validasi serta deduplikasi yang sama, uji PostgreSQL lokal | U-01, U-02 | Menunggu |
-| T1-05 | Frontend | T1-01 | React, Vite, TypeScript, lockfile, halaman Sumber, impor, formulir URL dan uji interaksi dengan respons tiruan | U-01, U-02, U-16 | Menunggu |
-| T1-06 | DevOps | T1-04, T1-05 | Rangkai perintah setup, dev, lint, test dan build. Serahkan langkah langsung dan versi yang diuji kepada koordinator untuk README | U-16 | Menunggu |
-| T1-07 | QA | T1-03, T1-06 | Dari salinan bersih, ikuti README yang telah diperbarui. Setelah setup, uji tanpa internet dari React sampai PostgreSQL. Pastikan 54 sumber unik, galat B34 dua kali dan ID stabil | U-01, U-02, U-16 | Menunggu |
+| T1-01 | Backend · Sol | — | Proyek FastAPI dengan versi Python dan lockfile, skema OpenAPI serta contoh [tiga operasi sumber](contracts.md) | U-01, U-02, U-16 | [Selesai](../pengembangan/serah-terima.md) |
+| T1-02 | DevOps · Sol | — | PostgreSQL lokal melalui Docker, konfigurasi contoh tanpa rahasia, perintah mulai dan pembersihan data uji terisolasi | U-16 | [Selesai](../pengembangan/serah-terima.md) |
+| T1-03 | QA · Sol | — | Kasus uji untuk dua kali impor, B34, URL dengan fragmen atau parameter dan pengajuan ulang. Gunakan [inventaris](../sumber/inventaris.md) sebagai pembanding | U-01, U-02 | [Selesai](../pengembangan/serah-terima.md) |
+| T1-04 | Backend · Sol | T1-01, T1-02 | Migrasi, impor workbook, daftar dan penambahan URL dengan validasi serta deduplikasi yang sama, uji PostgreSQL lokal | U-01, U-02 | [Selesai](../pengembangan/serah-terima.md) |
+| T1-05 | Frontend · Sol dan koordinator | T1-01 | React, Vite, TypeScript, lockfile, halaman Sumber, impor, formulir URL dan uji interaksi dengan respons tiruan | U-01, U-02, U-16 | [Selesai](../pengembangan/serah-terima.md) |
+| T1-06 | DevOps · Sol | T1-04, T1-05 | Rangkai perintah setup, dev, lint, test dan build. Serahkan langkah langsung dan versi yang diuji kepada koordinator untuk README | U-16 | [Selesai](../pengembangan/serah-terima.md) |
+| T1-07 | QA · Sol | T1-03, T1-06 | Dari salinan bersih, ikuti README yang telah diperbarui. Setelah setup, uji tanpa internet dari React sampai PostgreSQL. Pastikan 54 sumber unik, galat B34 dua kali dan ID stabil | U-01, U-02, U-16 | [Selesai](../pengembangan/serah-terima.md) |
 
 T1-04 dan T1-05 bisa berjalan bersamaan. Koordinator memeriksa contoh respons sebelum melepas T1-05 dan memuat langkah yang telah dicoba ke README sebelum menutup T1-06. Pendaftaran URL di tahap ini cukup menyimpan sumber. T3-02 menghubungkannya ke pemeriksaan otomatis.
 
@@ -29,7 +29,7 @@ T1-04 dan T1-05 bisa berjalan bersamaan. Koordinator memeriksa contoh respons se
 
 | ID | Peran | Menunggu | Hasil yang diserahkan | Uji | Status |
 | --- | --- | --- | --- | --- | --- |
-| T2-01 | Backend | T1-07 | Skema masukan ekstraksi, migrasi paket dan versi, contoh OpenAPI pencarian serta detail | U-03, U-04, U-20 | Menunggu |
+| T2-01 | Backend | T1-07 | Skema masukan ekstraksi, migrasi paket dan versi, contoh OpenAPI pencarian serta detail | U-03, U-04, U-20 | Siap |
 | T2-02 | Scraper | T2-01 | Pembaca tabel dan detail dari sampel lokal UB atau UPI, termasuk bukti asal dan nilai yang hilang | U-03, U-05, U-06 | Menunggu |
 | T2-03 | Backend | T2-01 | Penyimpanan, riwayat, pencarian, status dan API detail dengan contoh ekstraksi sintetis | U-03, U-04, U-05, U-06 | Menunggu |
 | T2-04 | Frontend | T2-01 | Daftar, pencarian global, filter, navigasi kembali, detail, tautan resmi dan kedua tema | U-03, U-05, U-20, U-21 | Menunggu |

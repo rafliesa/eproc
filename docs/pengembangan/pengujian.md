@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Kebutuhan](../produk/kebutuhan.md) · [Rencana](rencana.md)
 
-Ini adalah spesifikasi uji untuk implementasi mendatang. Gunakan waktu yang dapat diatur, respons portal lokal, dan adaptor AI simulasi agar hasil dapat diulang tanpa layanan berbayar. Pengujian portal nyata dan akun vendor perlu dilaporkan terpisah.
+U-01, U-02 dan U-16 telah diuji secara lokal pada tahap 1. Lihat [bukti dan batas pengujian](serah-terima.md). Skenario lainnya menjadi acuan untuk tahap selanjutnya. Gunakan waktu yang dapat diatur, respons portal lokal, dan adaptor AI simulasi agar hasil dapat diulang tanpa layanan berbayar. Pengujian portal nyata dan akun vendor perlu dilaporkan terpisah.
 
 ## Impor, data dan tampilan
 

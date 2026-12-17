@@ -6,14 +6,44 @@
 
 | Bagian | Kondisi |
 | --- | --- |
-| Tahap | [Stack](../teknis/stack.md), [lingkungan](../operasi/lingkungan.md) dan [arah antarmuka](../produk/antarmuka.md) telah disepakati dalam D-08 sampai D-10. Belum ada kode aplikasi, dependensi proyek, migrasi, atau deployment. |
-| Koordinasi | [Panduan Agent Swarm](../agents/README.md) tersedia sesuai D-11. Ada tujuh peran. [Papan tugas](../agents/task-board.md) mencatat urutan kerja dan prasyarat. Nama rute dan contoh respons di [kontrak antarperan](../agents/contracts.md) masih berupa usulan. |
-| Riwayat Git | Ikuti [panduan commit atomik](commit.md) sesuai D-12. Dalam ruang kerja bersama, koordinator memisahkan hasil agen per tujuan dan memeriksa isi setiap commit. |
-| Preferensi subagen | Pengguna meminta GPT Sol untuk subagen. Pada sesi penyusunan panduan, tiga subagen memakai `gpt-6.2-sol`. Pilihan ini berlaku untuk delegasi pengembangan, terpisah dari penyedia AI aplikasi. Jika Sol tidak tersedia, sampaikan keterbatasan sebelum mengganti model. |
-| Masukan | [Data/Data.xlsx](../../Data/Data.xlsx) tersedia. Lihat [inventaris](../sumber/inventaris.md) untuk nomor sumber dan keterbatasan observasi. |
-| Sudah diperiksa | Struktur workbook, 54 URL unik, satu entri angka di B34, serta kecocokan tautan inventaris dengan kolom B. Pemeriksaan dokumentasi mencakup tautan internal, contoh JSON, 32 tugas tanpa siklus dependensi dan pemetaan seluruh 22 skenario ke tahap penerimaan. |
-| Belum diuji | Semua skenario implementasi, akses akun vendor, biaya nyata API dan kapasitas VPS. Belum ada perintah build atau pengujian aplikasi. |
-| Pekerjaan berikutnya bila implementasi dimulai | Mulai T1-01 (Backend), T1-02 (DevOps) dan T1-03 (QA) secara paralel. Frontend mulai setelah contoh OpenAPI siap. Buktikan U-01, U-02 dan U-16 dari impor sampai daftar sumber di React. |
+| Tahap | Fondasi dan impor lokal tersedia. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
+| Masukan | [Data.xlsx](../../Data/Data.xlsx) dibaca dari server. Teks sel menjadi URL sumber. B34 dilaporkan dan dilewati. [Inventaris](../sumber/inventaris.md) memuat pembanding. |
+| Hasil | [API](../../backend/openapi.json) dan [halaman Sumber](../../frontend/src/features/sources/SourcesPage.tsx) mendukung impor, daftar dan penambahan URL. Kunci unik PostgreSQL mencegah duplikasi. |
+| Batas | Semua sumber masih berstatus “Belum diperiksa”. Belum ada pengambilan tender, autentikasi, penjadwal, analisis AI atau deployment. Gunakan hanya secara lokal. Validasi URL tahap 1 tidak melakukan resolusi DNS. Sebelum mengaktifkan koneksi keluar, implementasikan [pemeriksaan tujuan koneksi](../operasi/keamanan.md) termasuk pengalihan. |
+| Koordinasi | Ikuti [papan tugas](../agents/task-board.md) dan [commit atomik berbahasa Inggris](commit.md). Gunakan GPT Sol untuk subagen sesuai preferensi pengguna. Jika Sol tidak tersedia, sampaikan keterbatasan sebelum mengganti model. |
+| Langkah berikutnya | Setelah tahap 2 diminta, mulai T2-01 dengan skema ekstraksi, paket dan versi serta contoh API daftar dan detail. Gunakan sampel tabel publik lokal UB atau UPI. |
+
+## Bukti tahap 1
+
+Uji menggunakan Linux dengan [versi alat yang tercatat](../operasi/lingkungan.md). Gunakan `make setup`, `make lint`, `make test` dan `make e2e` dari akar proyek. Pengujian browser membuat build dan memakai PostgreSQL sementara yang kosong. Tidak diperlukan akun vendor atau kunci AI.
+
+| Skenario | Bukti |
+| --- | --- |
+| U-01 | Lulus. [Uji browser](../../tests/test_sources_e2e.py) memeriksa 54 sumber baru pada impor pertama serta 0 baru dan 54 yang sudah ada pada impor kedua. Kedua hasil memuat galat sel B34 nomor 33. Seluruh URL sesuai teks workbook. ID tetap sama. |
+| U-02 | Lulus. [Uji API](../../backend/tests/test_sources.py) memeriksa pengajuan ulang nomor 19, 23, 31, 40 dan 48. Browser memeriksa kelima tautan dan pengajuan ulang nomor 19 melalui formulir. URL baru dengan parameter dan fragmen tersimpan. URL berawalan FTP ditolak. |
+| U-16 | Lulus dari arsip Git `15edde0` dengan basis data baru, tanpa kunci API atau riwayat sesi. Penyiapan memakai cache paket, image lokal dan Chrome yang sudah terpasang. Lint dan build berhasil. Hasil akhir mencakup 17 uji backend, 12 uji frontend dan satu uji browser. Daftar di lingkungan baru kosong sebelum impor. |
+
+Di lingkungan pengembangan, 54 sumber tetap tersimpan setelah PostgreSQL dan aplikasi dimulai ulang. Impor ulang menghasilkan 0 sumber baru, 54 sudah ada dan satu galat B34.
+
+Saat uji backend dijalankan dengan `strace -f -e trace=connect`, satu-satunya tujuan IP adalah PostgreSQL di loopback. Uji browser memblokir permintaan halaman ke origin lain. Setelah pembatasan resolusi nama diterapkan, uji Playwright tetap lulus. Jejak sistem menunjukkan percobaan koneksi IPv6 latar belakang Chrome yang gagal dengan `ENETUNREACH`. Tidak teramati koneksi eksternal yang berhasil pada putaran ini.
+
+Pemeriksaan tampilan halaman Sumber meliputi lebar 320 sampai 1360 piksel, navigasi, pergantian tema, pencarian dan pagination. U-20 dan U-21 untuk alur tender lengkap tetap menunggu tahap 2.
+
+### Riwayat implementasi
+
+| Commit | Hasil yang diperiksa |
+| --- | --- |
+| `65f0700` | PostgreSQL pengembangan memakai volume persisten. PostgreSQL uji memakai penyimpanan sementara dan port terpisah. |
+| `659e71d` | Skema OpenAPI tiga operasi sesuai keluaran FastAPI. |
+| `13425af` | Migrasi Alembic 0001, impor dan penambahan manual. Uji mencakup permintaan bersamaan serta pembatalan transaksi yang gagal. |
+| `a8df151` | Klien pengujian Starlette memakai HTTPX2. Seluruh 17 pengujian backend lulus tanpa peringatan lama. |
+| `e2b3831` | Daftar dan impor di React. Build dan 11 pengujian frontend lulus pada revisi ini. |
+| `75baaf4` | Formulir URL dan penyorotan sumber lama. Total 12 pengujian frontend lulus, termasuk [uji interaksi](../../frontend/src/features/sources/SourcesPage.test.tsx). |
+| `f7d08d3` | Alur Playwright menguji kedua jalur masuk sampai data tersimpan. |
+| `1a896fa` | Perintah Make, proses web dan isolasi basis data uji. Uji browser memakai build statis agar bisa berjalan saat Vite pengembangan aktif. |
+| `15edde0` | Petunjuk penyiapan dan pengujian dari salinan bersih. |
+| `3cba353` | Panduan teknis merujuk skema, migrasi dan lockfile aktual. |
+| `b8677e4` | Pembatasan resolusi nama di Chromium. Alur impor dan tambah URL tetap lulus. |
 
 ## Memulai sesi dengan alat apa pun
 
