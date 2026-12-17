@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Kepemilikan](ownership.md) · [Papan tugas](task-board.md) · [Arsitektur](../teknis/arsitektur.md)
 
-**Tahap 1 sampai 3 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat tiga operasi sumber, dua operasi tender dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
+**Tahap 1 sampai 4 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat operasi sumber, tender, sesi serta akses vendor dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
 
 ## Tahap 1 · Sumber
 
@@ -53,6 +53,12 @@ URL manual yang tidak valid menghasilkan HTTP 422 dengan bentuk galat yang sama 
 ## Tahap 3 · Cakupan
 
 Di `GET /api/sources`, `coverage.status` menunjukkan `queued`, `running`, `complete`, `partial`, `failed`, `access_required` atau `unscheduled`. Periksa `checked_at`, `last_success_at`, `next_check_at`, `pages`, `package_count`, `reason`, `list_url` dan `resume_url`. Status antrean dan proses tetap membawa data pemeriksaan sebelumnya. Sumber khusus demo belum memiliki jadwal sampai didaftarkan kembali. Paket dapat memuat `links` dengan jenis `schedule`, `kak` atau `attachment`, judul, URL dan teks yang berhasil dibaca.
+
+## Tahap 4 · Akses
+
+- `POST /api/session` menerima `password` dan memasang cookie. `GET` memeriksa sesi dan `DELETE` mengakhirinya. Semua rute lain menghasilkan HTTP 401 dengan kode `auth_required` tanpa sesi.
+- `PUT /api/sources/{id}/access` menerima `cookie` dan mengembalikan `status`, `connected_at` serta `expires_at`. Isi cookie tidak pernah dikembalikan. `DELETE` menghapus sesi dan boleh diulang. Menghubungkan akun memajukan pemeriksaan sumber.
+- Setiap sumber memiliki `access` bernilai `null` atau objek dengan status `connected`, `expired` atau `verification_required`. `coverage.locked_count` adalah jumlah paket dengan detail terkunci pada pemeriksaan terakhir. Paket memiliki `restricted` bila nilainya pernah dibaca dengan akun.
 
 ## Kontrak tahap lanjutan
 

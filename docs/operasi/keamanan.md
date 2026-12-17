@@ -22,6 +22,20 @@ Aplikasi hanya untuk satu pengguna internal. Batasi akses web dan tindakan admin
 - Batasi ukuran unduhan, jumlah halaman dan waktu proses. Periksa jenis berkas, baca sebagai data, dan jangan mengeksekusi isi file, makro atau perintah dari portal.
 - Perlakukan teks halaman dan dokumen sebagai data tidak tepercaya. Abaikan instruksi yang mencoba mengubah tugas, meminta data privat, atau memicu tindakan lain. Tampilkan konten sebagai teks aman.
 
+## Implementasi akses tahap 4
+
+| Bagian | Perilaku |
+| --- | --- |
+| [Login internal](../../backend/app/modules/auth.py) | Satu kata sandi dengan hash scrypt dibuat melalui `make password`. Cookie berlaku 7 hari dengan `HttpOnly`, `SameSite=Strict` dan `Secure`. Basis data hanya menyimpan hash token. Mengganti kata sandi mengeluarkan semua browser. |
+| Percobaan login | Maksimal 5 per alamat klien dalam 5 menit. Catatan ini ada di memori satu proses API. Di belakang Nginx, teruskan alamat klien yang benar. |
+| Permintaan lintas situs | Perubahan data ditolak jika browser melaporkan asal lain, termasuk port lokal lain. |
+| [Sesi portal](../../backend/app/modules/portal_access.py) | Pengguna login di portal resmi lalu menempelkan nilai header `Cookie`. Aplikasi tidak meminta kata sandi vendor. Nilai dienkripsi dengan `PORTAL_SESSION_KEY`, terikat pada satu sumber dan dihapus saat diputus, ditolak portal atau setelah 7 hari. |
+| Pemakaian sesi | Halaman selalu dicoba tanpa akun dahulu. Cookie hanya dikirim untuk halaman terkunci, melalui HTTPS, ke host sumber yang sama. Sesi dibaca ulang sebelum setiap permintaan sehingga pemutusan berlaku pada permintaan berikutnya. |
+| Login ulang atau OTP | Permintaan dengan sesi berhenti dan status sumber meminta tindakan pengguna. Aplikasi tidak mengisi formulir, OTP atau CAPTCHA. |
+| Data dari sesi vendor | Paket ditandai `restricted`. Tanda tidak hilang ketika sesi berakhir karena nilai privat lama masih tersimpan. |
+
+Simpan `PORTAL_SESSION_KEY` di luar basis data dan cadangannya. Jika kunci hilang atau diganti, hubungkan ulang akun.
+
 ## Pengelolaan akses dan insiden
 
 Gunakan sesi dengan masa berlaku terbatas. Enkripsi rahasia yang perlu disimpan dan pisahkan kuncinya dari cadangan data. Sediakan tindakan putuskan akun yang menonaktifkan akses tersimpan dan pekerjaan terkait. Bersihkan parameter sesi dari tautan dan catatan galat.

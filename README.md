@@ -2,7 +2,7 @@
 
 Pemantau peluang pengadaan untuk satu pengguna internal PT Kharisma Cipta Kreasi. Tujuannya agar pengguna bisa menemukan tender yang sesuai, memeriksa batas pendaftaran, lalu membuka pengumuman resmi dari satu tempat.
 
-**Tahap 3 · Pemeriksaan berkala** — Impor sumber dari Excel atau tambahkan URL. Aplikasi menyimpan pekerjaan pemeriksaan di PostgreSQL. Daftar, detail dan hasil terakhir tetap tersedia ketika pekerja berhenti. Cakupan portal nyata masih perlu diuji.
+**Tahap 4 · Akses internal dan vendor** — Masuk dengan kata sandi internal. Impor sumber dari Excel atau tambahkan URL. Aplikasi menyimpan pekerjaan pemeriksaan di PostgreSQL. Daftar, detail dan hasil terakhir tetap tersedia ketika pekerja berhenti. Cakupan portal nyata masih perlu diuji.
 
 ## Menjalankan aplikasi lokal
 
@@ -29,6 +29,10 @@ Perintah ini membuat 18 paket simulasi berlabel **Contoh** dari HTML lokal. Taut
 Web lokal dapat berjalan sendiri untuk mencoba demo. Untuk mengambil data dari internet, pastikan semua sumber di basis data boleh diperiksa. Jalankan `make scheduler` dan `make worker` di dua terminal terpisah. Pekerja mengunjungi **semua sumber dalam antrean**, termasuk hasil impor Excel. Hentikan masing-masing dengan Ctrl+C. Gunakan satu penjadwal dan satu pekerja pada perangkat 2 inti dan 4 GB.
 
 Sumber baru langsung masuk antrean. Pemeriksaan berikutnya berjalan tiap enam jam dengan waktu awal tersebar. Klik status di halaman **Sumber** untuk melihat jumlah halaman, paket, pemeriksaan lengkap terakhir dan tautan yang memerlukan perhatian. Daftar sumber diperbarui setiap 30 detik. Lihat [batas pengambilan](docs/sumber/pengambilan.md) sebelum memakai hasil.
+
+### Menghubungkan akun vendor
+
+Jalankan `make portal-key`, simpan hasilnya di `.env`, lalu mulai ulang web dan pekerja. Buka status sumber yang menampilkan detail terkunci dan pilih **Hubungkan akun**. Ikuti langkah di layar untuk menyalin cookie setelah login di portal resmi. **Putuskan akun** menghapus sesi tersebut. Lihat [batas dan penyimpanannya](docs/operasi/keamanan.md). Fitur ini baru diuji dengan portal simulasi.
 
 ### Konfigurasi dan penghentian
 

@@ -27,6 +27,8 @@ Pertahankan URL asli yang aman. Untuk mendeteksi duplikat, rapikan spasi luar se
 | Sesi kedaluwarsa atau verifikasi interaktif | Hentikan bagian yang membutuhkan autentikasi. Minta pengguna menyelesaikan login di portal resmi. |
 | Akses ditolak atau otomasi tidak diizinkan | Hentikan akses otomatis untuk bagian tersebut dan catat alasan. |
 
+Sesi akun dipakai sesuai [aturan akses tahap 4](../operasi/keamanan.md). Halaman terkunci memerlukan dua permintaan karena akses publik dicoba dahulu, sehingga cakupan satu pemeriksaan bisa lebih kecil. Halaman login yang baru muncul setelah JavaScript berjalan, login di host berbeda dan cookie yang diperbarui portal selama pemeriksaan belum didukung penuh.
+
 Tidak ada akun vendor saat awal proyek. Gunakan simulasi untuk pengujian login. Klaim keberhasilan akses nyata hanya setelah pemeriksaan dengan akun yang diizinkan.
 
 ## 4. Jalankan siklus enam jam
