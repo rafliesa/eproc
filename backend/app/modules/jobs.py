@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Source, SourceSchedule
 from app.modules.portal_access import open_access
+from app.modules.source_rules import load_rules, settle_rules
 from app.modules.tender_types import CheckResult
 from app.modules.tenders import record_check, utc_now
 
@@ -84,11 +85,16 @@ def _run_source(
                 return False
             source = session.get(Source, source_id)
             url = source.url
+            rules = load_rules(session, source_id)
             schedule.started_at = started_at
 
         try:
-            access = open_access(connection.engine, source_id, clock)
-            result = check_portal(url, access) if access else check_portal(url)
+            options = {}
+            if access := open_access(connection.engine, source_id, clock):
+                options["access"] = access
+            if rules:
+                options["rules"] = rules
+            result = check_portal(url, **options)
         except Exception:
             logger.warning("Pemeriksaan sumber %s gagal.", source_id)
             result = CheckResult(
@@ -105,6 +111,7 @@ def _run_source(
                         check.pages = result.pages
                         check.list_url = result.list_url
                         check.resume_url = result.resume_url
+                        settle_rules(session, source_id, result, checked_at)
                 except (DataError, ValueError):
                     logger.warning(
                         "Hasil pemeriksaan sumber %s tidak valid.", source_id

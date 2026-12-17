@@ -2,7 +2,7 @@
 
 import re
 from collections import deque
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from html import escape
 from itertools import islice
@@ -14,8 +14,9 @@ import pymupdf
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from app.modules.sources import validate_url
-from app.modules.tender_types import CheckResult, PortalLink, TenderData
+from app.modules.tender_types import CheckResult, PageSample, PortalLink, TenderData
 from app.scraping.http_types import Document, FetchError
+from app.scraping.rules import RuleCandidate, SourceRule, make_sample
 from app.scraping.table import (
     DATE_FIELDS,
     DetailAccessRequired,
@@ -204,7 +205,12 @@ class _Discovery:
         source: str,
         fetch: Callable[[str], Document],
         render: Callable[[str], Document] | None,
+        rules: Sequence[RuleCandidate] = (),
     ):
+        self.rules = rules
+        self.rule: SourceRule | None = None
+        self.rule_id: str | None = None
+        self.rejected_rules: list[str] = []
         self.origin = _origin(source)
         self.fetch = fetch
         self.render = render
@@ -400,6 +406,92 @@ class _Discovery:
             raise FetchError("Batas penemuan daftar tercapai.")
         raise FetchError("Rute daftar tender tidak terkonfirmasi.")
 
+    def _rule_page(self, url: str, rule: SourceRule) -> _Page:
+        """Read a list page with declarative selectors instead of known patterns."""
+        for rendered in (False, True) if self.render else (False,):
+            if rule.rows is None:
+                page, _ = self._page(url, rendered=rendered)
+            else:
+                document, markup = self._html(url, rendered=rendered)
+                page = _Page(document, markup, self._rule_items(document, markup, rule))
+            if page.result.status != "failed":
+                return page
+        raise FetchError("Aturan pembacaan tidak cocok dengan halaman.")
+
+    def _rule_items(
+        self, document: Document, markup: LexborHTMLParser, rule: SourceRule
+    ) -> CheckResult:
+        items = []
+        skipped = False
+        rows = markup.css(rule.rows)
+        for row in rows[:MAX_ARTICLES]:
+            title = row.css_first(rule.title)
+            anchor = row if row.tag == "a" else row.css_first(rule.link)
+            url = (
+                _link(document.url, anchor.attributes.get("href") or "")
+                if anchor
+                else None
+            )
+            if title is None or not _text(title) or url is None:
+                skipped = True
+                continue
+            item = self._article(_text(title), url)
+            code = row.css_first(rule.code) if rule.code else None
+            if code is not None and _text(code) and item.code is None:
+                item.code = _text(code)
+                item.evidence["code"] = f"Daftar · Kode: {item.code}"
+            items.append(item)
+        if not items:
+            return CheckResult(status="failed", items=[], reason="Baris tidak ada.")
+        complete = (
+            not skipped
+            and len(rows) <= MAX_ARTICLES
+            and all(item.detail_status == "available" for item in items)
+        )
+        return CheckResult(status="complete" if complete else "partial", items=items)
+
+    def _apply_rules(self) -> _Page | None:
+        for candidate in self.rules:
+            try:
+                page = self._rule_page(candidate.rule.list_url, candidate.rule)
+            except (DetailAccessRequired, FetchError):
+                page = None
+            # A new proposal must also lead to at least one readable detail page.
+            if page is not None and (
+                candidate.proven
+                or any(item.detail_status == "available" for item in page.result.items)
+            ):
+                self.rule, self.rule_id = candidate.rule, candidate.id
+                return page
+            self.rejected_rules.append(candidate.id)
+        return None
+
+    def _sample(self, source: str) -> PageSample | None:
+        targets = [
+            candidate.rule.list_url
+            for candidate in self.rules
+            if candidate.rule.rows is None
+        ]
+        for url in [*targets, source]:
+            for rendered in (True, False):
+                document = self.cache.get((_key(url), rendered))
+                if (
+                    document is not None
+                    and document.status == 200
+                    and _media(document) in HTML_TYPES
+                ):
+                    return make_sample(document)
+        return None
+
+    def _next(self, page: _Page) -> tuple[bool, str | None]:
+        url = page.document.url
+        if self.rule is not None and self.rule.next:
+            anchor = page.markup.css_first(self.rule.next)
+            if anchor is None or "disabled" in anchor.attributes.get("class", ""):
+                return False, None
+            return True, _link(url, anchor.attributes.get("href") or "")
+        return _next_link(page.markup, url)
+
     def _attachment(self, kind: LinkKind, url: str) -> Attachment:
         key = kind, _key(url)
         if key in self.attachment_cache:
@@ -507,7 +599,15 @@ class _Discovery:
                 status="access_required", items=[], reason="Portal meminta akses."
             )
         except FetchError as error:
-            return CheckResult(status="failed", items=[], reason=str(error))
+            page = self._apply_rules()
+            if page is None:
+                return CheckResult(
+                    status="failed",
+                    items=[],
+                    reason=str(error),
+                    rejected_rules=self.rejected_rules,
+                    sample=self._sample(source),
+                )
 
         list_url = page.document.url
         seen_pages = set()
@@ -544,7 +644,7 @@ class _Discovery:
                 )
                 resume_url = url
 
-            has_next, next_url = _next_link(page.markup, url)
+            has_next, next_url = self._next(page)
             if not has_next:
                 break
             if next_url is None:
@@ -559,11 +659,14 @@ class _Discovery:
                 resume_url = next_url
                 break
             try:
-                page, _ = self._page(next_url)
-                if page.result.status == "failed" and self.render is not None:
-                    page, _ = self._page(next_url, rendered=True)
-                if page.result.status == "failed":
-                    raise FetchError
+                if self.rule is not None:
+                    page = self._rule_page(next_url, self.rule)
+                else:
+                    page, _ = self._page(next_url)
+                    if page.result.status == "failed" and self.render is not None:
+                        page, _ = self._page(next_url, rendered=True)
+                    if page.result.status == "failed":
+                        raise FetchError
                 if not page.result.items and items:
                     reason = "Isi halaman lanjutan belum terkonfirmasi."
                     resume_url = next_url
@@ -580,6 +683,8 @@ class _Discovery:
             pages=pages,
             list_url=list_url,
             resume_url=resume_url,
+            rule_id=self.rule_id,
+            rejected_rules=self.rejected_rules,
         )
 
 
@@ -602,10 +707,11 @@ def discover(
     source_url: str,
     fetch: Callable[[str], Document],
     render: Callable[[str], Document] | None = None,
+    rules: Sequence[RuleCandidate] = (),
 ) -> CheckResult:
     """Check a public list using loaders that guard each network hop before access."""
     try:
         source = validate_url(source_url).original
     except ValueError:
         return CheckResult(status="failed", items=[], reason="URL sumber tidak valid.")
-    return _Discovery(source, fetch, render).run(source)
+    return _Discovery(source, fetch, render, rules).run(source)

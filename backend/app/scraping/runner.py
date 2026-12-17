@@ -1,5 +1,6 @@
 """Run one source check. All connections share the same scope and resource budget."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 from time import monotonic, sleep
 from typing import Literal
@@ -10,6 +11,7 @@ from app.modules.tender_types import CheckResult
 from app.scraping.browser import render_page
 from app.scraping.discovery import HTML_TYPES, discover
 from app.scraping.http_types import Document, FetchError
+from app.scraping.rules import RuleCandidate
 from app.scraping.table import _access_required, _document, _verification_required
 from app.scraping.transport import SafeFetcher
 
@@ -87,7 +89,11 @@ class CrawlSession:
         return doc
 
 
-def check_portal(url: str, access: PortalAccess | None = None) -> CheckResult:
+def check_portal(
+    url: str,
+    access: PortalAccess | None = None,
+    rules: Sequence[RuleCandidate] = (),
+) -> CheckResult:
     try:
         session = CrawlSession(url, access)
         session.initial = session.fetch(url)
@@ -109,4 +115,5 @@ def check_portal(url: str, access: PortalAccess | None = None) -> CheckResult:
         session.initial.url,
         session.fetch,
         lambda target: render_page(target, session.fetch),
+        rules,
     )

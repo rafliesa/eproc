@@ -12,6 +12,7 @@ from app.ai.providers import AISettings, load_settings
 from app.db import get_engine
 from app.modules.analysis import link_tenders, run_analysis
 from app.modules.jobs import run_one
+from app.modules.source_rules import accept_result
 from app.modules.tenders import utc_now
 
 IDLE_SECONDS = 10
@@ -24,7 +25,7 @@ def analyse(engine: Engine, settings: AISettings) -> float:
     with Session(engine) as session, session.begin():
         linked = link_tenders(session, utc_now())
     for _ in range(50):
-        outcome = run_analysis(engine, settings)
+        outcome = run_analysis(engine, settings, accept_result)
         if outcome == "paused":
             return PAUSE_SECONDS
         if outcome == "idle":

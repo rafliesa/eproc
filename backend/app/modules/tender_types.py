@@ -84,6 +84,14 @@ class TenderData(BaseModel):
         return validate_url(value).original
 
 
+class PageSample(BaseModel):
+    """A reduced page for analysis. Real link targets stay in the application."""
+
+    url: str
+    html: str
+    links: dict[str, str]
+
+
 class CheckResult(BaseModel):
     status: CheckStatus
     items: list[TenderData]
@@ -91,6 +99,10 @@ class CheckResult(BaseModel):
     pages: Annotated[int, Field(ge=0)] = 0
     list_url: str | None = None
     resume_url: str | None = None
+    # Reading rules: the one that worked, proposals that failed and a page to study.
+    rule_id: str | None = None
+    rejected_rules: list[str] = Field(default_factory=list)
+    sample: PageSample | None = None
 
     @field_validator("list_url", "resume_url")
     @classmethod

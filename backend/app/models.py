@@ -233,3 +233,36 @@ class AIUsage(Base):
     cost_idr: Mapped[Decimal] = mapped_column(Numeric(14, 4))
     # True until the provider reports usage. Unknown costs still count in the budget.
     estimated: Mapped[bool]
+
+
+class SourceRuleVersion(Base):
+    __tablename__ = "source_rules"
+    __table_args__ = (
+        UniqueConstraint("source_id", "version", name="uq_source_rules_version"),
+        CheckConstraint(
+            "status IN ('candidate', 'active', 'rejected', 'retired')",
+            name="ck_source_rules_status",
+        ),
+        Index(
+            "uq_source_rules_active",
+            "source_id",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+        ),
+        Index(
+            "uq_source_rules_candidate",
+            "source_id",
+            unique=True,
+            postgresql_where=text("status = 'candidate'"),
+        ),
+    )
+
+    id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4())
+    )
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id", ondelete="CASCADE"))
+    version: Mapped[int]
+    status: Mapped[str] = mapped_column(String(9))
+    rule: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
