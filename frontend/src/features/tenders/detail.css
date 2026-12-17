@@ -1,0 +1,159 @@
+.tender-page {
+  overflow-wrap: anywhere;
+}
+.tender-page .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 21px;
+}
+.tender-page .back-link:hover {
+  color: var(--accent);
+}
+.tender-page .panel {
+  padding: 25px;
+  margin-bottom: 18px;
+}
+.tender-key,
+.tender-page .org,
+.tender-page .org span,
+.tender-page h2,
+.deadline,
+.deadline a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tender-page h1 {
+  margin: 15px 0;
+}
+.tender-key,
+.tender-page .org {
+  color: var(--muted);
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+.tender-page .org {
+  gap: 10px 23px;
+}
+.tender-page .org span {
+  gap: 6px;
+}
+.tender-page .org svg {
+  width: 15px;
+  height: 15px;
+}
+.tender-page .sample-label {
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 6px;
+}
+.tender-page .deadline {
+  flex-wrap: wrap;
+  gap: 18px;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin-top: 22px;
+  padding-top: 21px;
+}
+.deadline strong {
+  display: block;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+  margin-top: 3px;
+}
+.deadline span,
+.tender-page dt,
+.tender-page .sub,
+.revision span,
+.deadline p {
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.tender-page .sub {
+  margin-top: 10px;
+}
+.tender-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr);
+  gap: 18px;
+}
+.tender-page h2 {
+  font-weight: 650;
+  font-size: 16px;
+  letter-spacing: -0.4px;
+}
+.tender-page h2 svg {
+  width: 19px;
+  color: var(--accent);
+}
+.tender-page .values {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 22px;
+}
+.tender-page dd {
+  font-size: 14px;
+  font-weight: 540;
+  margin-top: 4px;
+}
+.tender-page .values div:nth-child(-n + 2) dd {
+  font-size: 17px;
+  font-weight: 640;
+  letter-spacing: -0.5px;
+}
+.tender-page h3 {
+  border-top: 1px solid var(--line);
+  margin: 20px 0 6px;
+  padding-top: 18px;
+  font-weight: 610;
+}
+.tender-page .info p {
+  white-space: pre-line;
+  line-height: 1.7;
+  font-size: 13px;
+  color: var(--muted);
+}
+.tender-page .schedule div {
+  margin-top: 16px;
+}
+.tender-page details,
+.revision {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 16px;
+  font-size: 13px;
+}
+.tender-page summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 580;
+}
+.tender-page details p {
+  margin-top: 10px;
+}
+@media (max-width: 950px) {
+  .tender-columns {
+    display: block;
+  }
+}
+@media (max-width: 600px) {
+  .tender-page .panel {
+    padding: 18px;
+  }
+  .tender-page .values {
+    grid-template-columns: 1fr;
+  }
+  .deadline a {
+    width: 100%;
+    justify-content: center;
+  }
+  .tender-page h1 {
+    font-size: 22px;
+  }
+}
