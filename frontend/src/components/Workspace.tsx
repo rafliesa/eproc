@@ -90,10 +90,11 @@ function Guide() {
             Masukkan alamat lengkap halaman pengadaan, tanpa kata sandi atau
             token. Jika sudah ada, sumber yang sama akan ditampilkan.
           </p>
-          <h3>Belum diperiksa</h3>
+          <h3>Pemeriksaan sumber</h3>
           <p>
-            Alamat sudah disimpan. Aplikasi belum mengambil data tender dari
-            portal tersebut.
+            Sumber baru masuk antrean. Saat layanan pemeriksaan aktif, portal
+            diperiksa setiap enam jam. Pilih status pada baris sumber untuk
+            melihat hasil, jadwal, dan langkah selanjutnya.
           </p>
           <Dialog.Close aria-label="Tutup panduan" className="icon close">
             <X />

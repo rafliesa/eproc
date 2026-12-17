@@ -1,0 +1,75 @@
+.coverage-trigger:hover,
+.badge.running {
+  background: var(--soft);
+  color: var(--accent);
+}
+.badge.complete {
+  background: var(--ok-bg);
+  color: var(--green);
+}
+.badge.partial,
+.badge.failed,
+.badge.access_required {
+  background: var(--warn-bg);
+  color: var(--danger);
+}
+.coverage-trigger {
+  padding-inline: 7px;
+  gap: 4px;
+}
+.coverage-trigger:hover {
+  border-color: currentColor;
+}
+.coverage {
+  overflow-wrap: anywhere;
+}
+.coverage dl {
+  margin: 16px 0;
+  font-size: 13px;
+}
+.coverage dl div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 5px;
+}
+.coverage dt {
+  color: var(--muted);
+}
+.coverage dd {
+  font-weight: 550;
+}
+.coverage-report {
+  background: var(--rail);
+  padding: 14px;
+  border-radius: 10px;
+  margin-top: 18px;
+}
+.coverage-report p {
+  margin-top: 4px;
+}
+.coverage-links {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.coverage-links a {
+  font-size: 13px;
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.coverage-links a:hover {
+  text-decoration: underline;
+}
+.coverage .primary {
+  width: 100%;
+  justify-content: center;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

@@ -21,7 +21,11 @@ export function SourcesPage() {
   const navigate = useNavigate();
   const [term, setTerm] = useState("");
   const [saved, setSaved] = useState<{ source: Source; created: boolean }>();
-  const query = useQuery({ queryKey: ["sources"], queryFn: listSources });
+  const query = useQuery({
+    queryKey: ["sources"],
+    queryFn: listSources,
+    refetchInterval: 30_000,
+  });
   const sources = query.data ?? [];
   const excelCount = sources.filter((s) => s.source_number !== null).length;
   const empty = query.isSuccess && !sources.length;

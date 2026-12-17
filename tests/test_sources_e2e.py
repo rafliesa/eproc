@@ -99,7 +99,15 @@ def test_u01_u02_import_dan_tambah_sumber(local_app):
     assert {
         number: source["url"] for number, source in by_number.items()
     } == expected_urls
-    expect(page.get_by_text("Belum diperiksa", exact=True).first).to_be_visible()
+    assert all(s["coverage"]["status"] == "queued" for s in sources)
+    page.get_by_text("Dalam antrean", exact=True).first.click()
+    details = page.get_by_role("dialog", name="Pemeriksaan sumber")
+    expect(details.get_by_text("Belum diperiksa", exact=True)).to_be_visible()
+    expect(details.get_by_role("link", name="Buka portal resmi")).to_have_attribute(
+        "href", sources[0]["url"]
+    )
+    page.keyboard.press("Escape")
+    expect(details).to_be_hidden()
 
     import_excel(page, created=0, existing=SOURCE_COUNT)
     assert {source["id"]: source for source in read_sources(page)} == by_id
@@ -107,7 +115,9 @@ def test_u01_u02_import_dan_tambah_sumber(local_app):
         expect_source_link(page, expected_urls[number])
 
     duplicate_url = expected_urls[19]
-    assert submit_source(page, duplicate_url, status=200) == by_number[19]
+    assert submit_source(page, duplicate_url, status=200) == {
+        key: value for key, value in by_number[19].items() if key != "coverage"
+    }
     expect(page.get_by_text("sudah terdaftar")).to_be_visible()
     expect_source_link(page, duplicate_url)
 
@@ -123,7 +133,8 @@ def test_u01_u02_import_dan_tambah_sumber(local_app):
     page.keyboard.press("Escape")
     expect(dialog).to_be_hidden()
 
-    assert {source["id"]: source for source in read_sources(page)} == {
-        **by_id,
-        manual["id"]: manual,
-    }
+    stored = {source["id"]: source for source in read_sources(page)}
+    added = stored.pop(manual["id"])
+    assert added.pop("coverage")["status"] == "queued"
+    assert added == manual
+    assert stored == by_id

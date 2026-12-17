@@ -21,7 +21,28 @@ export const sourceUrlSchema = z
     }
   }, invalidUrlMessage);
 
+const coverageSchema = z.object({
+  status: z.enum([
+    "unscheduled",
+    "queued",
+    "running",
+    "complete",
+    "partial",
+    "failed",
+    "access_required",
+  ]),
+  checked_at: z.string().nullable(),
+  last_success_at: z.string().nullable(),
+  next_check_at: z.string().nullable(),
+  reason: z.string().nullable(),
+  pages: z.int().nonnegative(),
+  package_count: z.int().nonnegative(),
+  list_url: sourceUrlSchema.nullable(),
+  resume_url: sourceUrlSchema.nullable(),
+});
+
 const sourceSchema = z.object({
+  coverage: coverageSchema.optional(),
   id: z.string().min(1),
   url: sourceUrlSchema,
   source_number: z.int().nullable(),

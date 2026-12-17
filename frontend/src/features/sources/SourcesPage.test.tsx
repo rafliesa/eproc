@@ -96,3 +96,41 @@ describe("Sumber", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 });
+
+it("shows coverage, previous success and actionable official links for a partial crawl", async () => {
+  const { user } = openPage(
+    Response.json({
+      items: [
+        {
+          ...source,
+          coverage: {
+            status: "partial",
+            checked_at: "2026-12-17T06:00:00Z",
+            last_success_at: "2026-12-17T00:00:00Z",
+            next_check_at: "2026-12-17T12:00:00Z",
+            pages: 2,
+            package_count: 12,
+            list_url: "https://example.org/list",
+            resume_url: "https://example.org/list?p=3",
+            reason: "Halaman lanjutan tidak dapat diperiksa.",
+          },
+        },
+      ],
+    }),
+  );
+  await user.click(
+    await screen.findByRole("button", { name: "Sebagian · example.org" }),
+  );
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("2 halaman · 12 paket")).toBeVisible();
+  expect(dialog.getByText(/Halaman lanjutan/)).toBeVisible();
+  expect(dialog.getByText(/17 Des 2026, 07[.:]00 WIB/)).toBeVisible();
+  expect(
+    dialog.getByRole("link", { name: "Halaman belum selesai" }),
+  ).toHaveAttribute("href", "https://example.org/list?p=3");
+  expect(
+    dialog.getByRole("link", { name: "Lihat tender sumber ini" }),
+  ).toHaveAttribute("href", "/tenders?source_id=original");
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});

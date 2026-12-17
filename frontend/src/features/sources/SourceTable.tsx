@@ -6,7 +6,6 @@ import {
   Globe2,
   FileSpreadsheet,
   Link2,
-  Clock3,
   SearchX,
 } from "lucide-react";
 import {
@@ -17,6 +16,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import type { Source } from "./api";
+import { Coverage } from "./Coverage";
 
 const column = createColumnHelper<Source>();
 const columns = [
@@ -69,12 +69,7 @@ const columns = [
   column.display({
     id: "status",
     header: "Status",
-    cell: () => (
-      <span className="badge">
-        <Clock3 size={13} />
-        Belum diperiksa
-      </span>
-    ),
+    cell: ({ row }) => <Coverage source={row.original} />,
   }),
 ];
 
@@ -93,6 +88,7 @@ export default function SourceTable({
   const table = useReactTable({
     data: sources,
     columns,
+    autoResetPageIndex: false,
     getRowId: (source) => source.id,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
