@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Kepemilikan](ownership.md) · [Papan tugas](task-board.md) · [Arsitektur](../teknis/arsitektur.md)
 
-**Tahap 1 sampai 4 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat operasi sumber, tender, sesi serta akses vendor dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
+**Tahap 1 sampai 5 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat operasi sumber, tender, sesi serta akses vendor dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
 
 ## Tahap 1 · Sumber
 
@@ -59,6 +59,12 @@ Di `GET /api/sources`, `coverage.status` menunjukkan `queued`, `running`, `compl
 - `POST /api/session` menerima `password` dan memasang cookie. `GET` memeriksa sesi dan `DELETE` mengakhirinya. Semua rute lain menghasilkan HTTP 401 dengan kode `auth_required` tanpa sesi.
 - `PUT /api/sources/{id}/access` menerima `cookie` dan mengembalikan `status`, `connected_at` serta `expires_at`. Isi cookie tidak pernah dikembalikan. `DELETE` menghapus sesi dan boleh diulang. Menghubungkan akun memajukan pemeriksaan sumber.
 - Setiap sumber memiliki `access` bernilai `null` atau objek dengan status `connected`, `expired` atau `verification_required`. `coverage.locked_count` adalah jumlah paket dengan detail terkunci pada pemeriksaan terakhir. Paket memiliki `restricted` bila nilainya pernah dibaca dengan akun.
+
+## Tahap 5 · Analisis
+
+- Paket memiliki `analysis` bernilai `null` atau objek dengan `status` (`pending`, `done`, `failed`), `local_only`, `level`, `reason`, `evidence`, `unknowns`, `assessed_at` dan `simulated`. Kegagalan terpisah dari nilai `low`. Urutan `sort=relevance` mendahulukan `high`, `medium`, belum dinilai, lalu `low`.
+- `POST /api/tenders/{id}/analysis` mengantrekan penilaian ulang dan menghasilkan HTTP 202.
+- `GET /api/ai` mengembalikan penyedia, sebab penundaan, anggaran, biaya bulan ini, jumlah antrean dan profil layanan tanpa kunci API.
 
 ## Kontrak tahap lanjutan
 
