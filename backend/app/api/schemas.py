@@ -10,6 +10,8 @@ class SourceInput(BaseModel):
 
 
 class SourceRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     source_number: int | None
     url: str

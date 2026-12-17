@@ -1,7 +1,9 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Body
+from fastapi import APIRouter, Body, Response
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.schemas import (
     ErrorResponse,
@@ -10,6 +12,9 @@ from app.api.schemas import (
     SourceList,
     SourceRead,
 )
+from app.db import get_engine
+from app.models import Source
+from app.modules.sources import read_workbook, save_source, validate_url
 
 router = APIRouter(prefix="/api/sources", tags=["Sumber"])
 
@@ -65,8 +70,14 @@ IMPORT_ROW_ERROR = {"cell": "B34", "source_number": 33, "code": "invalid_url"}
         503: STORAGE_RESPONSE,
     },
 )
-def import_sources() -> JSONResponse:
-    return JSONResponse(status_code=503, content=STORAGE_UNAVAILABLE)
+def import_sources() -> ImportResult:
+    valid, errors = read_workbook()
+    created = 0
+    with Session(get_engine()) as session, session.begin():
+        for source_number, url in valid:
+            _, new = save_source(session, url, source_number)
+            created += new
+    return ImportResult(created=created, existing=len(valid) - created, errors=errors)
 
 
 @router.get(
@@ -86,8 +97,14 @@ def import_sources() -> JSONResponse:
         503: STORAGE_RESPONSE,
     },
 )
-def list_sources() -> JSONResponse:
-    return JSONResponse(status_code=503, content=STORAGE_UNAVAILABLE)
+def list_sources() -> SourceList:
+    with Session(get_engine()) as session:
+        sources = session.scalars(
+            select(Source).order_by(Source.source_number, Source.id)
+        )
+        return SourceList(
+            items=[SourceRead.model_validate(source) for source in sources]
+        )
 
 
 @router.post(
@@ -116,5 +133,15 @@ def list_sources() -> JSONResponse:
 )
 def add_source(
     source: Annotated[SourceInput, Body(examples=[{"url": SOURCE["url"]}])],
-) -> JSONResponse:
-    return JSONResponse(status_code=503, content=STORAGE_UNAVAILABLE)
+    response: Response,
+) -> SourceRead | JSONResponse:
+    try:
+        url = validate_url(source.url)
+    except ValueError:
+        return JSONResponse(status_code=422, content=INVALID_URL)
+    with Session(get_engine()) as session, session.begin():
+        stored, created = save_source(session, url)
+        result = SourceRead.model_validate(stored)
+    if not created:
+        response.status_code = 200
+    return result
