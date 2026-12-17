@@ -40,7 +40,7 @@ PACKAGES = [
     ("Pengawasan pembangunan laboratorium", "Konsultansi", 550_000_000),
     ("Pemeliharaan marka parkir", "Konstruksi", 210_000_000),
     ("Pengadaan sistem tata suara aula", "Barang", 680_000_000),
-    ("Pembuatan pagar pengaman", "Konstruksi", 395_000_000),
+    ("Pemasangan neon box dan signage fakultas", "Konstruksi", 395_000_000),
     ("Perencanaan ruang terbuka hijau", "Konsultansi", 165_000_000),
     ("Penataan area olahraga", "Konstruksi", 675_000_000),
 ]

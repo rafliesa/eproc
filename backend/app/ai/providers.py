@@ -65,7 +65,13 @@ class SimulatedProvider:
     name = "simulation"
     model = "keyword-v1"
     external = False
-    GENERIC = {"dan", "pekerjaan", "pengurusan", "pemasangan", "perbaikan", "and"}
+    GENERIC = {"dan", "and", "pekerjaan", "pengurusan", "pemasangan", "perbaikan"} | {
+        "ruang",
+        "luar",
+        "konstruksi",
+        "cabang",
+        "lahan",
+    }
 
     def complete(self, system: str, user: str, max_tokens: int) -> Completion:
         request = json.loads(user)
