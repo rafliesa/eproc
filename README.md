@@ -2,7 +2,33 @@
 
 Pemantau peluang pengadaan untuk satu pengguna internal PT Kharisma Cipta Kreasi. Tujuannya agar pengguna bisa menemukan tender yang sesuai, memeriksa batas pendaftaran, lalu membuka pengumuman resmi dari satu tempat.
 
-**Tahap proyek per 17 Desember 2026** — Kebutuhan, stack teknologi, dan arah antarmuka sudah disepakati. Aplikasi, pengujian otomatis, dan layanan di VPS belum dibuat.
+**Tahap 1 · Sumber pengadaan** — Impor daftar portal dari Excel, cari sumber tersimpan, atau masukkan satu URL melalui aplikasi lokal. Status “Belum diperiksa” berarti alamat sudah tersimpan. Pengambilan tender, autentikasi, AI dan deployment belum tersedia.
+
+## Menjalankan aplikasi lokal
+
+Gunakan Bash, GNU Make, Docker dengan Compose yang mendukung `!override`, Python 3.13 dengan uv, Node.js 24 dan pnpm 11. Versi lengkap serta [perintah tanpa Make](docs/operasi/lingkungan.md) tersedia di panduan lingkungan. Jalankan dari akar repositori.
+
+```sh
+make setup
+make dev
+```
+
+Buka [aplikasi lokal](http://127.0.0.1:5173/). Pilih **Impor Excel** untuk membaca [Data.xlsx](Data/Data.xlsx) di server. Pada basis data kosong, hasilnya 54 sumber dan satu galat di sel B34. Impor kedua mempertahankan semua sumber dan melaporkan sel yang sama. **Tambah URL** menyimpan sumber manual atau menyorot sumber yang sudah ada. **Buka tautan** dengan mengeklik nama portal hanya bila ingin mengunjungi situs tersebut.
+
+Penyiapan awal memasang dependensi dari lockfile, menjalankan PostgreSQL lokal dan menerapkan migrasi. Gunakan konfigurasi bawaan [contoh lingkungan](.env.example) untuk pengembangan lokal. Salin ke `.env` bila perlu penyesuaian. Pastikan `DATABASE_URL` mengarah ke basis data pengembangan sebelum menjalankan migrasi. Gunakan hanya pada perangkat tepercaya dan pertahankan alamat loopback selama autentikasi belum tersedia.
+
+Tekan Ctrl+C untuk menghentikan web dan API. Jalankan `docker compose stop postgres` untuk menghentikan basis data sambil mempertahankan data. Jalankan kembali `make setup` lalu `make dev` untuk memulai lagi.
+
+## Verifikasi
+
+```sh
+make lint
+make test
+make build
+make e2e
+```
+
+`make e2e` membuat build baru dan memerlukan curl serta Chrome atau Chromium. Jika Chrome tidak ada di PATH, tentukan `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` atau pasang Chromium sekali saat setup dengan `uv run --project backend playwright install chromium`. Pengujian menggunakan PostgreSQL sementara dan membersihkan layanannya sendiri. Setelah dependensi, image dan browser tersedia, pengujian lokal dapat dijalankan tanpa kunci API atau akses internet.
 
 ## Mulai di sini
 

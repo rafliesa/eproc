@@ -2,7 +2,57 @@
 
 [Indeks](../README.md) · [Stack](../teknis/stack.md) · [Keamanan](keamanan.md) · [Kapasitas](kapasitas-dan-biaya.md)
 
-**Disepakati** — Pengembangan lokal menggunakan pendekatan hibrida. Produksi menggunakan Docker Compose pada VPS Ubuntu tanpa panel, dengan 2 inti CPU dan RAM 4 GB. Ini rancangan lingkungan yang akan disiapkan saat implementasi.
+**Disepakati** — Pengembangan lokal menggunakan pendekatan hibrida. Produksi menggunakan Docker Compose pada VPS Ubuntu tanpa panel, dengan 2 inti CPU dan RAM 4 GB. PostgreSQL, API dan antarmuka lokal tersedia pada tahap 1. Penjadwal, pekerja, Compose lengkap dan VPS masih direncanakan.
+
+## Tahap 1 · Menjalankan tanpa Make
+
+Versi yang diuji di Linux adalah Python 3.13.15, uv 0.11.21, Node.js 24.21.0, pnpm 11.27.0, Docker 29.8.1, Compose 5.4.0, PostgreSQL 17.11 dan GNU Make 4.4.1. Gunakan Bash dengan dukungan `wait -n`. Pengujian browser memakai Chrome 154. Gunakan [versi Python](../../backend/.python-version) dan [versi Node](../../frontend/.node-version) yang tercatat di repositori. Penyiapan pertama memerlukan akses ke paket dan image yang belum tersedia lokal.
+
+Jalankan dari akar proyek. Perintah ini menggunakan [konfigurasi lokal contoh](../../.env.example). Jika memakai `.env`, sesuaikan jalur pada perintah berikut. Variabel yang sudah diekspor di shell bisa mengesampingkan nilai dari berkas.
+
+```sh
+docker compose up -d --wait postgres
+(cd backend && uv sync --locked && uv run --locked --env-file ../.env.example alembic upgrade head)
+(cd frontend && pnpm install --frozen-lockfile)
+```
+
+Mulai API dan frontend di dua terminal berbeda dari akar proyek.
+
+```sh
+cd backend
+uv run --locked --env-file ../.env.example uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+```sh
+cd frontend
+pnpm dev
+```
+
+Akses [web](http://127.0.0.1:5173/) dan [OpenAPI lokal](http://127.0.0.1:8000/openapi.json). Jika port terpakai, gunakan `make dev API_PORT=8100 WEB_PORT=5174`. Untuk cara manual, sesuaikan `--port` Uvicorn dan jalankan `API_TARGET=http://127.0.0.1:8100 pnpm dev --port 5174`. Port PostgreSQL pengembangan adalah 55432 di loopback. Nama pengguna dan kata sandi lokal contoh hanya dipakai untuk data pengembangan. Jangan gunakan konfigurasi ini di VPS.
+
+### Pemeriksaan dan pembersihan
+
+Perintah berikut setara dengan pemeriksaan di [Makefile](../../Makefile). Pastikan browser tersedia sebelum perintah terakhir. Bila diperlukan, tetapkan `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` ke jalur browser. Tanpa variabel ini, pengujian mencari `google-chrome` di PATH lalu Chromium bawaan Playwright.
+
+```sh
+(cd backend && uv run --locked ruff check . ../tests && uv run --locked ruff format --check . ../tests)
+(cd frontend && pnpm lint && pnpm format:check)
+bash scripts/local.sh test
+(cd frontend && pnpm test && pnpm build)
+bash scripts/local.sh e2e
+```
+
+[Skrip lokal](../../scripts/local.sh) menjalankan setiap kelompok uji PostgreSQL dengan proyek Compose terpisah, port loopback dinamis dan penyimpanan sementara di memori. Uji browser menggunakan build statis, API dan basis data uji yang baru. Layanan uji dihentikan otomatis saat skrip berakhir. Jika proses terhenti paksa, periksa `docker compose ls` dan pastikan nama proyek uji sebelum membersihkan hanya proyek tersebut.
+
+Untuk menjalankan pytest langsung di port uji tetap 55433, gunakan perintah berikut. Tanpa `TEST_DATABASE_URL`, pytest melewati skenario integrasi PostgreSQL.
+
+```sh
+docker compose --profile test up -d --wait postgres-test
+(cd backend && uv run --locked --env-file ../.env.example pytest)
+docker compose --profile test rm --stop --force postgres-test
+```
+
+Setelah penyiapan, pengujian tanpa pengambilan paket bisa diulang dengan `UV_OFFLINE=1 npm_config_offline=true make test e2e` bila image dan browser sudah terpasang. [Uji alur browser](../../tests/test_sources_e2e.py) menolak permintaan ke origin di luar aplikasi. Tautan portal dibuka hanya atas tindakan pengguna.
 
 ## Penempatan proses
 
@@ -31,4 +81,4 @@ Nginx menjadi pintu masuk aplikasi. Batasi PostgreSQL dan proses internal ke jar
 4. Ukur penggunaan CPU, RAM, disk dan umur antrean sesuai [rencana kapasitas](kapasitas-dan-biaya.md). Periksa rotasi log dan pastikan rahasia tidak tercatat.
 5. Buat cadangan PostgreSQL dengan `pg_dump` dan uji pemulihan terisolasi. Simpan salinan di luar VPS. Dokumentasikan cara kembali ke versi aplikasi yang sesuai dengan skema hasil pemulihan.
 
-Perintah operasional, domain, versi image, lokasi cadangan dan mekanisme rilis akan dicatat setelah diuji. Belum ada layanan yang dipasang di VPS.
+Perintah produksi, domain, versi image, lokasi cadangan dan mekanisme rilis akan dicatat setelah diuji. Belum ada layanan yang dipasang di VPS.
