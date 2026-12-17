@@ -16,6 +16,7 @@
 | Bagaimana mengganti penyedia atau bekerja tanpa API? | [Kontrak AI](teknis/ai.md) |
 | Data apa yang boleh diakses dan dikirim keluar? | [Keamanan dan privasi](operasi/keamanan.md) |
 | Apa yang berjalan secara lokal dan di VPS Ubuntu? | [Lingkungan pengembangan dan produksi](operasi/lingkungan.md) |
+| Bagaimana memasang, mencadangkan dan memulihkan di VPS? | [Menjalankan eProc di VPS](operasi/produksi.md) |
 | Bagaimana mengelola VPS, biaya, dan kegagalan? | [Kapasitas dan biaya](operasi/kapasitas-dan-biaya.md) |
 | Mana yang sudah disepakati dan mana yang masih terbuka? | [Catatan keputusan](pengembangan/keputusan.md) |
 | Apa urutan implementasinya? | [Rencana pengerjaan](pengembangan/rencana.md) |

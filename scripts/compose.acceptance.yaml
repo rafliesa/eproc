@@ -1,0 +1,22 @@
+# Acceptance runs: loopback ports and synthetic portals on an isolated network.
+services:
+  postgres:
+    cpuset: ${LOAD_CPUS:-0,1}
+    # Browser tests in both modes prepare some records directly in the database.
+    ports: !override [{ target: 5432, host_ip: 127.0.0.1 }]
+    networks: [data, web]
+  api: { cpuset: "${LOAD_CPUS:-0,1}" }
+  scheduler: { cpuset: "${LOAD_CPUS:-0,1}" }
+  worker: { cpuset: "${LOAD_CPUS:-0,1}" }
+  web:
+    cpuset: ${LOAD_CPUS:-0,1}
+    ports: !override
+      - { target: 80, host_ip: 127.0.0.1 }
+      - { target: 443, host_ip: 127.0.0.1 }
+
+networks:
+  # A public-looking range satisfies the crawler's address checks without changing the image.
+  # "internal" keeps these addresses, and every real portal, unreachable from the worker.
+  portals:
+    internal: true
+    ipam: { config: [{ subnet: 11.54.0.0/24 }] }

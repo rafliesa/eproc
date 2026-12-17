@@ -120,3 +120,21 @@ def render_page(url: str, fetch: Callable[[str], Document]) -> Document:
                 browser.close()
     except Error:
         raise FetchError("render_failed") from None
+
+
+def main() -> None:
+    """Prove on this host that Chromium starts with its sandbox. No portal is contacted."""
+    page = b"<script>document.write('<table><tr><td>siap</td></tr></table>')</script>"
+    try:
+        result = render_page(
+            "https://example.org/", lambda url: Document(url, page, "text/html")
+        )
+    except FetchError as error:
+        raise SystemExit(f"Chromium tidak dapat berjalan dengan sandbox: {error}.")
+    if b"<td>siap</td>" not in result.body:
+        raise SystemExit("Chromium berjalan tetapi JavaScript tidak dirender.")
+    print("Chromium berjalan dengan sandbox.")
+
+
+if __name__ == "__main__":
+    main()

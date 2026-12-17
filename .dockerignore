@@ -1,0 +1,14 @@
+# Allow only what the images need, so secrets and local state never enter a build.
+*
+!backend
+!frontend
+!infrastructure
+!Data/Data.xlsx
+backend/tests
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.env*

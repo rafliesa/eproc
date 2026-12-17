@@ -2,7 +2,7 @@
 
 [Indeks](../README.md) · [Stack](../teknis/stack.md) · [Keamanan](keamanan.md) · [Kapasitas](kapasitas-dan-biaya.md)
 
-**Disepakati** — Pengembangan lokal menggunakan pendekatan hibrida. Produksi menggunakan Docker Compose pada VPS Ubuntu tanpa panel, dengan 2 inti CPU dan RAM 4 GB. PostgreSQL, API, antarmuka, penjadwal dan pekerja tersedia secara lokal. Compose lengkap dan VPS masih direncanakan.
+**Disepakati** — Pengembangan lokal menggunakan pendekatan hibrida. Produksi menggunakan Docker Compose pada VPS Ubuntu tanpa panel, dengan 2 inti CPU dan RAM 4 GB. Kedua mode tersedia dan menghasilkan respons API yang sama pada data contoh. Pemasangan di VPS mengikuti [panduan produksi](produksi.md) dan belum dijalankan.
 
 ## Menjalankan tanpa Make
 
@@ -61,6 +61,10 @@ docker compose --profile test rm --stop --force postgres-test
 
 Setelah penyiapan, pengujian tanpa pengambilan paket bisa diulang dengan `UV_OFFLINE=1 npm_config_offline=true make test e2e` bila image dan browser sudah terpasang. [Uji alur browser](../../tests/test_sources_e2e.py) menolak permintaan ke origin di luar aplikasi. Tautan portal dibuka hanya atas tindakan pengguna.
 
+### Penerimaan kedua mode
+
+`make acceptance` menjalankan uji browser di mode hibrida dan Compose lengkap, membandingkan respons API, lalu mengukur 54 portal sintetis selama tiga periode. Uji ini juga mematikan pekerja, memulihkan cadangan dan membuat ulang semua kontainer. Siapkan sekitar 45 menit, cgroup v2 dan Docker dengan driver systemd. Semua layanan dibatasi pada dua inti CPU. [Portal sintetis](../../tests/portals/server.py) berada di jaringan Docker terisolasi, sehingga pekerja tidak dapat menjangkau portal nyata.
+
 ## Penempatan proses
 
 | Komponen | Pengembangan sehari-hari | Produksi |
@@ -88,4 +92,4 @@ Nginx menjadi pintu masuk aplikasi. Batasi PostgreSQL dan proses internal ke jar
 4. Ukur penggunaan CPU, RAM, disk dan umur antrean sesuai [rencana kapasitas](kapasitas-dan-biaya.md). Periksa rotasi log dan pastikan rahasia tidak tercatat.
 5. Buat cadangan PostgreSQL dengan `pg_dump` dan uji pemulihan terisolasi. Simpan salinan di luar VPS. Dokumentasikan cara kembali ke versi aplikasi yang sesuai dengan skema hasil pemulihan.
 
-Perintah produksi, domain, versi image, lokasi cadangan dan mekanisme rilis akan dicatat setelah diuji. Belum ada layanan yang dipasang di VPS.
+[Panduan produksi](produksi.md) memuat perintah pemasangan, sertifikat, cadangan, pemulihan dan rilis. Domain, lokasi serta masa simpan cadangan masih perlu diputuskan. Belum ada layanan yang dipasang di VPS.

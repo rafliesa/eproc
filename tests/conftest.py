@@ -61,7 +61,8 @@ def local_app(browser):
             external_requests.append(url)
             route.abort()
 
-    context = browser.new_context(service_workers="block")
+    # The address is loopback, where the full stack serves a self-signed certificate.
+    context = browser.new_context(service_workers="block", ignore_https_errors=True)
     try:
         context.route("**/*", stay_local)
         response = context.request.post(

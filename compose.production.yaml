@@ -1,0 +1,147 @@
+# Complete stack. Run it through scripts/production.sh, which supplies the project and settings.
+x-service: &service
+  restart: unless-stopped
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: &logging
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+x-app: &app
+  <<: *service
+  read_only: true
+  tmpfs: [/tmp]
+  networks: [data]
+
+x-database-url: &database-url
+  DATABASE_URL: postgresql+psycopg://eproc:${POSTGRES_PASSWORD:?Jalankan scripts/production.sh init}@postgres:5432/eproc
+
+x-app-environment: &app-environment
+  <<: *database-url
+  PORTAL_SESSION_KEY: ${PORTAL_SESSION_KEY:-}
+  AI_PROVIDER: ${AI_PROVIDER:-}
+  DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-}
+  AI_BASE_URL: ${AI_BASE_URL:-}
+  AI_MONTHLY_BUDGET_IDR: ${AI_MONTHLY_BUDGET_IDR:-0}
+  AI_PRICE_INPUT_USD: ${AI_PRICE_INPUT_USD:-}
+  AI_PRICE_CACHED_USD: ${AI_PRICE_CACHED_USD:-}
+  AI_PRICE_OUTPUT_USD: ${AI_PRICE_OUTPUT_USD:-}
+  AI_USD_IDR: ${AI_USD_IDR:-}
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      POSTGRES_DB: eproc
+      POSTGRES_USER: eproc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Jalankan scripts/production.sh init}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks: [data]
+    shm_size: 128m
+    mem_limit: 768m
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U eproc -d eproc"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Runs once per release. The application starts only after it succeeds.
+  migrate:
+    <<: *app
+    image: ${EPROC_IMAGE:-eproc}-api:${EPROC_VERSION:-local}
+    restart: "no"
+    command: [alembic, upgrade, head]
+    environment: *database-url
+    mem_limit: 256m
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    image: ${EPROC_IMAGE:-eproc}-api:${EPROC_VERSION:-local}
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: api }
+    environment: *app-environment
+    networks: [data, web]
+    mem_limit: 384m
+    healthcheck:
+      # A signed-out visitor gets 401. Any answer proves the process serves requests.
+      test: ["CMD", "python", "-c", "import http.client as h; c = h.HTTPConnection('127.0.0.1', 8000, timeout=3); c.request('GET', '/api/session'); raise SystemExit(c.getresponse().status != 401)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Never scale this service. One scheduler serves one database.
+  scheduler:
+    <<: *app
+    image: ${EPROC_IMAGE:-eproc}-api:${EPROC_VERSION:-local}
+    command: [python, -m, app.scheduler]
+    environment: *database-url
+    mem_limit: 192m
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    <<: *app
+    image: ${EPROC_IMAGE:-eproc}-worker:${EPROC_VERSION:-local}
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: worker }
+    environment: *app-environment
+    networks: [data, portals]
+    security_opt:
+      - "no-new-privileges:true"
+      - seccomp=./infrastructure/chromium-seccomp.json
+    mem_limit: 1536m
+    pids_limit: 512
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    <<: *service
+    image: ${EPROC_IMAGE:-eproc}-web:${EPROC_VERSION:-local}
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: web }
+    cap_add: [CHOWN, DAC_OVERRIDE, NET_BIND_SERVICE, SETGID, SETUID]
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - ${TLS_DIR:-./tls}:/etc/nginx/tls:ro
+      - ${ACME_DIR:-./acme}:/var/www/acme:ro
+    networks: [web]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "curl", "-ksf", "-o", "/dev/null", "https://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Holds pg_dump and age. Only started for a single backup or restore command.
+  backup:
+    image: ${EPROC_IMAGE:-eproc}-backup:${EPROC_VERSION:-local}
+    build: { context: ., dockerfile: infrastructure/Dockerfile, target: backup }
+    profiles: [tools]
+    entrypoint: [bash, -euo, pipefail, -c]
+    environment:
+      PGHOST: postgres
+      PGUSER: eproc
+      PGDATABASE: eproc
+      AGE_RECIPIENT: ${AGE_RECIPIENT:-}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Jalankan scripts/production.sh init}
+    networks: [data]
+
+volumes:
+  postgres-data:
+
+networks:
+  # No route out. Only the worker has the separate portals network.
+  data: { internal: true }
+  web:
+  portals:
