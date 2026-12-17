@@ -13,6 +13,8 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { Workspace } from "@/components/Workspace";
 import { getTender, type TenderDetail } from "./api";
 import { dateLabel, money, RegistrationBadge } from "./format";
+import { Relevance } from "./Relevance";
+import "./list.css";
 import "./detail.css";
 
 const fields = {
@@ -195,9 +197,8 @@ function Info({ tender: t }: { tender: TenderDetail }) {
             <p>{t.description ?? unknown}</p>
             <h3>Persyaratan</h3>
             <p>{t.requirements ?? unknown}</p>
-            <h3>Relevansi</h3>
-            <p>Belum dinilai</p>
           </section>
+          <Relevance tender={t} />
           {t.links.length > 0 && (
             <section className="panel info documents">
               <h2>

@@ -186,3 +186,22 @@
 .notice-link:hover {
   text-decoration: underline;
 }
+.relevance-result {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 16px 0 10px;
+}
+.relevance-result .sample-label {
+  font-size: 12px;
+}
+.tender-page .info ul {
+  list-style: disc;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.tender-page .info > button {
+  margin-top: 16px;
+}

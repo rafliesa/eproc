@@ -81,7 +81,7 @@ case "$mode" in
     e2e)
         start_test_db
         (cd backend && uv run --locked alembic upgrade head)
-        export COOKIE_SECURE=false E2E_PASSWORD="sandi-uji-$RANDOM$RANDOM$RANDOM"
+        export AI_PROVIDER=simulation COOKIE_SECURE=false E2E_PASSWORD="sandi-uji-$RANDOM$RANDOM$RANDOM"
         PORTAL_SESSION_KEY=$(uv run --locked --project backend python -c '
 from cryptography.fernet import Fernet
 
@@ -102,7 +102,8 @@ with socket.socket() as api, socket.socket() as web:
         wait_for_app
         uv run --locked --project backend pytest -q tests/test_sources_e2e.py
         (cd backend && uv run --locked python -m app.demo)
-        uv run --locked --project backend pytest -q tests/test_tenders_e2e.py tests/test_access_e2e.py
+        uv run --locked --project backend pytest -q tests/test_tenders_e2e.py \
+            tests/test_relevance_e2e.py tests/test_access_e2e.py
         ;;
     *)
         echo "Gunakan $0 dev|test|e2e." >&2

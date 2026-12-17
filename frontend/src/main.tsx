@@ -8,6 +8,10 @@ import { SessionGate } from "./features/session/SessionGate";
 import { SourcesPage } from "./features/sources/SourcesPage";
 
 const TendersPage = lazy(() => import("./features/tenders/TendersPage"));
+const OpportunitiesPage = lazy(
+  () => import("./features/tenders/OpportunitiesPage"),
+);
+const SettingsPage = lazy(() => import("./features/settings/SettingsPage"));
 const TenderPage = lazy(() => import("./features/tenders/TenderPage"));
 
 const client = new QueryClient({
@@ -26,6 +30,8 @@ createRoot(document.getElementById("root")!).render(
             }
           >
             <Routes>
+              <Route path="/peluang" element={<OpportunitiesPage />} />
+              <Route path="/pengaturan" element={<SettingsPage />} />
               <Route path="/tenders" element={<TendersPage />} />
               <Route path="/tenders/:id" element={<TenderPage />} />
               <Route path="*" element={<SourcesPage />} />

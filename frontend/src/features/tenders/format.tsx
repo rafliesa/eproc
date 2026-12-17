@@ -37,3 +37,24 @@ export function RegistrationBadge({
 }) {
   return <span className={"registration " + status}>{states[status]}</span>;
 }
+
+export const checkLabels = {
+  partial: "Pemeriksaan parsial",
+  failed: "Pemeriksaan gagal",
+  access_required: "Akses diperlukan",
+};
+export const levels = {
+  high: "Tinggi",
+  medium: "Sedang",
+  low: "Rendah",
+  unknown: "Belum jelas",
+};
+export function RelevanceBadge({ analysis }: { analysis: Tender["analysis"] }) {
+  if (!analysis?.level)
+    return <span className="tender-unrated">Belum dinilai</span>;
+  return (
+    <span className={"relevance " + analysis.level}>
+      {levels[analysis.level]}
+    </span>
+  );
+}

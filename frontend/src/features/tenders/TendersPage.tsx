@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
-  BriefcaseBusiness,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -14,8 +13,9 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Workspace } from "../../components/Workspace";
-import { listTenders, states, type Tender, type TenderList } from "./api";
-import { dateLabel, money, RegistrationBadge } from "./format";
+import { listTenders, states, type TenderList } from "./api";
+import { checkLabels, dateLabel } from "./format";
+import { TenderTable } from "./TenderTable";
 import "./list.css";
 
 const filterFields = [
@@ -31,11 +31,7 @@ const sortOptions = {
   newest: "Terbaru",
   hps_desc: "HPS tertinggi",
   title: "Judul A–Z",
-};
-const checkLabels = {
-  partial: "Pemeriksaan parsial",
-  failed: "Pemeriksaan gagal",
-  access_required: "Akses diperlukan",
+  relevance: "Paling relevan",
 };
 const integer = new Intl.NumberFormat("id-ID");
 
@@ -180,102 +176,6 @@ function TenderFilters({
         </button>
       </div>
     </form>
-  );
-}
-
-function TenderTable({ items, search }: { items: Tender[]; search: string }) {
-  return (
-    <table className="tender-table" role="table" aria-label="Daftar tender">
-      <thead role="rowgroup">
-        <tr role="row">
-          <th scope="col" role="columnheader">
-            Paket tender
-          </th>
-          <th scope="col" role="columnheader">
-            Pendaftaran
-          </th>
-          <th scope="col" role="columnheader">
-            Batas pendaftaran
-          </th>
-          <th scope="col" role="columnheader">
-            HPS
-          </th>
-          <th scope="col" role="columnheader">
-            Relevansi
-          </th>
-        </tr>
-      </thead>
-      <tbody role="rowgroup">
-        {items.map((item) => (
-          <tr key={item.id} role="row">
-            <td role="cell" className="tender-package">
-              <div className="tender-title-row">
-                <span className="tender-package-icon">
-                  <BriefcaseBusiness size={17} aria-hidden="true" />
-                </span>
-                <div className="tender-title-content">
-                  <Link
-                    className="tender-title"
-                    to={{
-                      pathname: `/tenders/${encodeURIComponent(item.id)}`,
-                      search,
-                    }}
-                  >
-                    {item.title}
-                  </Link>
-                  <div className="tender-origin">
-                    {item.organizer && <span>{item.organizer}</span>}
-                    <span>{new URL(item.source_url).host}</span>
-                  </div>
-                  <div className="tender-identifiers">
-                    {item.code && (
-                      <span className="tender-code">{item.code}</span>
-                    )}
-                    {item.is_sample && (
-                      <span className="tender-sample">Contoh</span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </td>
-            <td role="cell">
-              <span className="tender-cell-label" aria-hidden="true">
-                Pendaftaran
-              </span>
-              <RegistrationBadge status={item.registration_status} />
-              {item.check_status !== "complete" && (
-                <span className="tender-check-label">
-                  <CircleAlert size={13} aria-hidden="true" />
-                  {checkLabels[item.check_status]}
-                </span>
-              )}
-            </td>
-            <td role="cell">
-              <span className="tender-cell-label" aria-hidden="true">
-                Batas pendaftaran
-              </span>
-              <span className="tender-number">
-                {dateLabel(item.registration_end)}
-              </span>
-            </td>
-            <td role="cell">
-              <span className="tender-cell-label" aria-hidden="true">
-                HPS
-              </span>
-              <span className="tender-number">
-                {money(item.hps, item.currency ?? "IDR")}
-              </span>
-            </td>
-            <td role="cell">
-              <span className="tender-cell-label" aria-hidden="true">
-                Relevansi
-              </span>
-              <span className="tender-unrated">Belum dinilai</span>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
   );
 }
 

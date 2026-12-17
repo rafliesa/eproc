@@ -11,6 +11,8 @@ import {
   Menu,
   Moon,
   PanelLeft,
+  Settings,
+  Target,
   Sun,
   Search,
   BriefcaseBusiness,
@@ -81,6 +83,12 @@ function Guide() {
             tenggat dan status asli di halaman detail. Paket berlabel contoh
             adalah simulasi lokal.
           </p>
+          <h3>Peluang</h3>
+          <p>
+            Paket dengan pendaftaran terbuka diurutkan menurut kecocokan dengan
+            layanan perusahaan. Penilaian tidak mengubah jadwal resmi dan tidak
+            memeriksa kualifikasi.
+          </p>
           <h3>Impor Excel</h3>
           <p>
             Impor membaca kolom Link Eproc dari lembar List tender di Data.xlsx.
@@ -120,6 +128,17 @@ export function Workspace({ children, counts }: Props) {
   const [open, setOpen] = useState(false);
   const [signOutFailed, setSignOutFailed] = useState(false);
   const theme = dark ? "Gunakan tema terang" : "Gunakan tema gelap";
+  const page = (to: string, name: string, Icon: typeof Globe2) => (
+    <NavLink
+      to={to}
+      title={name}
+      aria-label={name}
+      onClick={() => setOpen(false)}
+    >
+      <Icon size={18} />
+      <span>{name}</span>
+    </NavLink>
+  );
   const nav = (
     <div className="nav-body">
       <div className="brand">
@@ -128,15 +147,8 @@ export function Workspace({ children, counts }: Props) {
       </div>
       <nav aria-label="Navigasi utama">
         <p className="nav-caption">Pengadaan</p>
-        <NavLink
-          to="/tenders"
-          title="Semua tender"
-          aria-label="Semua tender"
-          onClick={() => setOpen(false)}
-        >
-          <BriefcaseBusiness size={18} />
-          <span>Semua tender</span>
-        </NavLink>
+        {page("/peluang", "Peluang", Target)}
+        {page("/tenders", "Semua tender", BriefcaseBusiness)}
         <p className="nav-caption">Sumber pengadaan</p>
         {sections.map(({ path, name, icon: Icon }, i) => (
           <NavLink
@@ -152,6 +164,8 @@ export function Workspace({ children, counts }: Props) {
             {counts && <small>{counts[i]}</small>}
           </NavLink>
         ))}
+        <p className="nav-caption">Aplikasi</p>
+        {page("/pengaturan", "Pengaturan", Settings)}
       </nav>
       <div className="company" title="PT Kharisma Cipta Kreasi">
         <div className="avatar">KC</div>
@@ -204,11 +218,15 @@ export function Workspace({ children, counts }: Props) {
           <span className="crumb">Ruang kerja</span>
           <ChevronRight size={15} className="crumb" />
           <strong className="crumb">
-            {pathname === "/tenders"
-              ? "Semua tender"
-              : pathname.startsWith("/tenders/")
-                ? "Detail tender"
-                : "Sumber"}
+            {pathname === "/peluang"
+              ? "Peluang"
+              : pathname === "/pengaturan"
+                ? "Pengaturan"
+                : pathname === "/tenders"
+                  ? "Semua tender"
+                  : pathname.startsWith("/tenders/")
+                    ? "Detail tender"
+                    : "Sumber"}
           </strong>
           <div className="grow" />
           <TenderSearch />

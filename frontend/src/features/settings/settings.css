@@ -1,0 +1,52 @@
+.setting {
+  max-width: 760px;
+  padding: 24px;
+  margin-bottom: 18px;
+}
+.setting h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+  font-weight: 650;
+  margin-bottom: 14px;
+}
+.setting h2 svg {
+  color: var(--accent);
+}
+.setting > p {
+  color: var(--muted);
+  font-size: 13px;
+}
+.setting dl div {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) 2fr;
+  gap: 6px 18px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.setting dl div:last-child {
+  border: 0;
+}
+.setting dt {
+  color: var(--muted);
+}
+.setting dd {
+  font-weight: 540;
+  line-height: 1.5;
+}
+.setting progress {
+  width: 100%;
+  height: 7px;
+  margin-top: 12px;
+  accent-color: var(--accent);
+}
+@media (max-width: 640px) {
+  .setting {
+    padding: 18px;
+  }
+  .setting dl div {
+    grid-template-columns: 1fr;
+  }
+}

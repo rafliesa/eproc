@@ -532,3 +532,40 @@
     padding-inline: 13px;
   }
 }
+
+.relevance {
+  display: inline-block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 580;
+  white-space: nowrap;
+}
+
+.relevance.high {
+  background: var(--soft);
+  color: var(--accent);
+}
+
+.relevance.medium {
+  color: var(--ink);
+}
+
+.opportunities {
+  margin-bottom: 22px;
+  overflow: hidden;
+}
+
+.opportunities-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.tender-money {
+  white-space: nowrap;
+}

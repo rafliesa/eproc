@@ -43,7 +43,18 @@ export const states = {
   cancelled: "Dibatalkan",
   unknown: "Perlu diperiksa",
 };
+const analysis = z.object({
+  status: z.enum(["pending", "done", "failed"]),
+  local_only: z.boolean(),
+  level: z.enum(["high", "medium", "low", "unknown"]).nullish(),
+  reason: text,
+  evidence: z.array(z.string()).default([]),
+  unknowns: z.array(z.string()).default([]),
+  assessed_at: text,
+  simulated: z.boolean().default(false),
+});
 const item = data.extend({
+  analysis: analysis.nullish(),
   id: z.string(),
   source_id: z.string(),
   source_url: sourceUrlSchema,
@@ -101,4 +112,12 @@ export function listTenders(params: URLSearchParams) {
 }
 export function getTender(id: string) {
   return read("/api/tenders/" + encodeURIComponent(id), detail);
+}
+export async function assessAgain(id: string) {
+  const result = await apiFetch(
+    "/api/tenders/" + encodeURIComponent(id) + "/analysis",
+    { method: "POST" },
+  ).catch(() => null);
+  if (!result?.ok)
+    throw new Error("Penilaian ulang belum dapat diminta. Coba lagi.");
 }
