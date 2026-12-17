@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Kepemilikan](ownership.md) · [Papan tugas](task-board.md) · [Arsitektur](../teknis/arsitektur.md)
 
-**Tahap 1 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat tiga operasi sumber dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
+**Tahap 1 dan 2 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat tiga operasi sumber, dua operasi tender dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
 
 ## Tahap 1 · Sumber
 
@@ -43,6 +43,12 @@ Contoh galat ketika penyimpanan tidak tersedia, HTTP 503.
 ```
 
 URL manual yang tidak valid menghasilkan HTTP 422 dengan bentuk galat yang sama dan kode `invalid_url`. Tampilkan masalah input di formulir. Saat layanan gagal, pertahankan data terakhir jika tersedia. Jangan menampilkan jalur lokal, isi rahasia, atau detail internal galat.
+
+## Tahap 2 · Pencarian dan detail
+
+- `GET /api/tenders` menerima `q` untuk judul, kode atau instansi, serta `status`, `source_id`, `organizer`, `location`, `min_hps`, `max_hps`, `sort`, `page` dan `page_size`. Urutan yang didukung adalah `deadline`, `newest`, `hps_desc` dan `title`. Hasil memuat `items`, `total`, nomor dan ukuran halaman, serta `sources` dengan hasil pemeriksaan terakhir. Ukuran bawaan 10, maksimum 100.
+- `GET /api/tenders/{id}` mengembalikan paket terbaru, jumlah pengamatan paket dan versi dari terbaru ke terlama. ID yang tidak ditemukan menghasilkan HTTP 404. Parameter tidak valid menghasilkan 422.
+- [Pembaca tabel](../../backend/app/scraping/table.py) mengembalikan [CheckResult](../../backend/app/modules/tender_types.py). [Penyimpanan](../../backend/app/modules/tenders.py) mencatat hasil per sumber dan waktu berzona. `checked_at` menunjukkan upaya terakhir pada sumber, sedangkan `observed_at` menunjukkan pengamatan terakhir atas paket. Status daftar dan detail tetap terpisah. Tanggal yang tidak menyertakan jam disajikan sebagai tanggal saja.
 
 ## Kontrak tahap lanjutan
 

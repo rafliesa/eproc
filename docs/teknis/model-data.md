@@ -2,7 +2,9 @@
 
 [Indeks](../README.md) · [Pengambilan tender](../sumber/pengambilan.md) · [Skenario uji](../pengembangan/pengujian.md)
 
-Nama berikut menjelaskan konsep internal. Tahap 1 memakai [model SQLAlchemy](../../backend/app/models.py) dan [migrasi sumber](../../backend/migrations/versions/0001_create_sources.py). Tabel `sources` memuat UUID, URL, nomor asal Excel yang boleh kosong, dan kunci unik SHA-256 dari URL yang dinormalisasi. Status pengambilan dan entitas lanjutan di bawah masih direncanakan.
+Nama berikut menjelaskan konsep internal. Tahap 1 memakai [model SQLAlchemy](../../backend/app/models.py) dan [migrasi sumber](../../backend/migrations/versions/0001_create_sources.py). Tabel `sources` memuat UUID, URL, nomor asal Excel yang boleh kosong, dan kunci unik SHA-256 dari URL yang dinormalisasi.
+
+[Migrasi tahap 2](../../backend/migrations/versions/0002_create_tenders.py) menambahkan `tenders`, `tender_versions`, `tender_observations` dan `tender_checks`. Paket dan pemeriksaan memakai penanda `is_sample` untuk memisahkan data demo. Nilai ekstraksi dan bukti tiap versi disimpan dalam JSONB. Pengamatan menghubungkan paket dengan pemeriksaan sehingga pemeriksaan identik tetap tercatat tanpa melipatgandakan versi. Daftar di bawah juga memuat kebutuhan tahap lanjutan.
 
 ## Entitas minimum
 

@@ -2,7 +2,7 @@
 
 Pemantau peluang pengadaan untuk satu pengguna internal PT Kharisma Cipta Kreasi. Tujuannya agar pengguna bisa menemukan tender yang sesuai, memeriksa batas pendaftaran, lalu membuka pengumuman resmi dari satu tempat.
 
-**Tahap 1 · Sumber pengadaan** — Impor daftar portal dari Excel, cari sumber tersimpan, atau masukkan satu URL melalui aplikasi lokal. Status “Belum diperiksa” berarti alamat sudah tersimpan. Pengambilan tender, autentikasi, AI dan deployment belum tersedia.
+**Tahap 2 · Tender publik** — Impor sumber dari Excel atau tambahkan URL, lalu coba pencarian, filter, detail, jadwal dan riwayat perubahan dengan sampel lokal. Pengambilan dari jaringan, autentikasi, AI dan deployment belum aktif.
 
 ## Menjalankan aplikasi lokal
 
@@ -14,6 +14,14 @@ make dev
 ```
 
 Buka [aplikasi lokal](http://127.0.0.1:5173/). Pilih **Impor Excel** untuk membaca [Data.xlsx](Data/Data.xlsx) di server. Pada basis data kosong, hasilnya 54 sumber dan satu galat di sel B34. Impor kedua mempertahankan semua sumber dan melaporkan sel yang sama. **Tambah URL** menyimpan sumber manual atau menyorot sumber yang sudah ada. **Buka tautan** dengan mengeklik nama portal hanya bila ingin mengunjungi situs tersebut.
+
+### Mencoba pencarian tender
+
+Jalankan `make demo` di terminal kedua lalu buka [Semua tender](http://127.0.0.1:5173/tenders). Cari `DEMO-UB-01` untuk melihat perpanjangan pendaftaran atau `DEMO-UPI-01` untuk melihat data yang masih tersedia setelah pemeriksaan gagal. Coba filter lokasi Malang, urutkan menurut judul, lalu buka detail dan kembali dari halaman kedua.
+
+Perintah ini membuat 18 paket simulasi berlabel **Contoh** dari HTML lokal. Tautan contoh menuju beranda pengadaan. Pengulangan mengganti data contoh beserta ID-nya dan mempertahankan sumber serta paket asli. Gunakan hanya di lingkungan pengembangan.
+
+### Konfigurasi dan penghentian
 
 Penyiapan awal memasang dependensi dari lockfile, menjalankan PostgreSQL lokal dan menerapkan migrasi. Gunakan konfigurasi bawaan [contoh lingkungan](.env.example) untuk pengembangan lokal. Salin ke `.env` bila perlu penyesuaian. Pastikan `DATABASE_URL` mengarah ke basis data pengembangan sebelum menjalankan migrasi. Gunakan hanya pada perangkat tepercaya dan pertahankan alamat loopback selama autentikasi belum tersedia.
 
