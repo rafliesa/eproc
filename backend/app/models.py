@@ -1,4 +1,5 @@
 from datetime import datetime
+from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -6,6 +7,7 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -164,3 +166,70 @@ class TenderObservation(Base):
     check_id: Mapped[str] = mapped_column(
         ForeignKey("tender_checks.id", ondelete="CASCADE"), primary_key=True
     )
+
+
+class Analysis(Base):
+    __tablename__ = "analyses"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'done', 'failed')", name="ck_analyses_status"
+        ),
+        CheckConstraint(
+            "(status = 'done') = (result IS NOT NULL)", name="ck_analyses_result"
+        ),
+        Index(
+            "ix_analyses_pending",
+            "next_at",
+            postgresql_where=text("status = 'pending'"),
+        ),
+    )
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    task: Mapped[str] = mapped_column(String(16))
+    source_id: Mapped[str | None] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE")
+    )
+    input: Mapped[dict] = mapped_column(JSONB)
+    # Local details that are never part of a provider request.
+    context: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    local_only: Mapped[bool]
+    status: Mapped[str] = mapped_column(String(8))
+    reason: Mapped[str | None] = mapped_column(String(32))
+    result: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    provider: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    attempts: Mapped[int] = mapped_column(server_default="0")
+    rejections: Mapped[int] = mapped_column(server_default="0")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    next_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TenderAnalysis(Base):
+    __tablename__ = "tender_analyses"
+
+    tender_id: Mapped[str] = mapped_column(
+        ForeignKey("tenders.id", ondelete="CASCADE"), primary_key=True
+    )
+    version_id: Mapped[str] = mapped_column(Uuid(as_uuid=False))
+    key: Mapped[str] = mapped_column(ForeignKey("analyses.key", ondelete="CASCADE"))
+
+
+class AIUsage(Base):
+    __tablename__ = "ai_usage"
+    __table_args__ = (Index("ix_ai_usage_started", "started_at"),)
+
+    id: Mapped[str] = mapped_column(
+        Uuid(as_uuid=False), primary_key=True, default=lambda: str(uuid4())
+    )
+    analysis_key: Mapped[str] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    provider: Mapped[str] = mapped_column(Text)
+    model: Mapped[str] = mapped_column(Text)
+    outcome: Mapped[str] = mapped_column(String(16))
+    input_tokens: Mapped[int | None]
+    cached_tokens: Mapped[int | None]
+    output_tokens: Mapped[int | None]
+    cost_idr: Mapped[Decimal] = mapped_column(Numeric(14, 4))
+    # True until the provider reports usage. Unknown costs still count in the budget.
+    estimated: Mapped[bool]

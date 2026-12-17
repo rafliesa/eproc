@@ -751,7 +751,8 @@
                 "deadline",
                 "newest",
                 "hps_desc",
-                "title"
+                "title",
+                "relevance"
               ],
               "type": "string",
               "default": "deadline",
@@ -823,7 +824,19 @@
                           "status_reason": "Batas pendaftaran telah lewat.",
                           "checked_at": "2026-12-17T04:00:00Z",
                           "check_status": "complete",
-                          "observed_at": "2026-12-17T04:00:00Z"
+                          "observed_at": "2026-12-17T04:00:00Z",
+                          "analysis": {
+                            "status": "done",
+                            "local_only": false,
+                            "level": "low",
+                            "reason": "Pekerjaan berupa pengadaan alat laboratorium.",
+                            "evidence": [
+                              "Pengadaan peralatan laboratorium"
+                            ],
+                            "unknowns": [],
+                            "assessed_at": "2026-12-17T04:00:00Z",
+                            "simulated": true
+                          }
                         }
                       ],
                       "total": 1,
@@ -1000,6 +1013,18 @@
                   "checked_at": "2026-12-17T04:00:00Z",
                   "check_status": "complete",
                   "observed_at": "2026-12-17T04:00:00Z",
+                  "analysis": {
+                    "status": "done",
+                    "local_only": false,
+                    "level": "low",
+                    "reason": "Pekerjaan berupa pengadaan alat laboratorium.",
+                    "evidence": [
+                      "Pengadaan peralatan laboratorium"
+                    ],
+                    "unknowns": [],
+                    "assessed_at": "2026-12-17T04:00:00Z",
+                    "simulated": true
+                  },
                   "versions": [
                     {
                       "links": [],
@@ -1117,10 +1142,289 @@
           }
         }
       }
+    },
+    "/api/tenders/{id}/analysis": {
+      "post": {
+        "tags": [
+          "Tender"
+        ],
+        "summary": "Assess Again",
+        "description": "Queue a new relevance assessment at the user's request.",
+        "operationId": "assess_again_api_tenders__id__analysis_post",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Tender tidak ditemukan",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "tender_not_found",
+                    "message": "Tender tidak ditemukan."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TenderErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Parameter tidak valid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "invalid_query",
+                    "message": "Parameter tender tidak valid."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/TenderErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Penyimpanan tidak tersedia",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "storage_unavailable",
+                    "message": "Penyimpanan sementara tidak tersedia."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ai": {
+      "get": {
+        "tags": [
+          "AI"
+        ],
+        "summary": "Ai Status",
+        "description": "Show configuration state and spending without revealing the API key.",
+        "operationId": "ai_status_api_ai_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AIStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Penyimpanan tidak tersedia",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "error": {
+                    "code": "storage_unavailable",
+                    "message": "Penyimpanan sementara tidak tersedia."
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AIStatus": {
+        "properties": {
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "external": {
+            "type": "boolean",
+            "title": "External"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "disabled",
+                  "unknown_provider",
+                  "missing_key",
+                  "missing_price",
+                  "missing_budget",
+                  "budget",
+                  "quota",
+                  "auth",
+                  "transient"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "month_start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Month Start"
+          },
+          "budget_idr": {
+            "type": "number",
+            "title": "Budget Idr"
+          },
+          "spent_idr": {
+            "type": "number",
+            "title": "Spent Idr"
+          },
+          "estimated_idr": {
+            "type": "number",
+            "title": "Estimated Idr"
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "private": {
+            "type": "integer",
+            "title": "Private"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "profile_version": {
+            "type": "integer",
+            "title": "Profile Version"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/Service"
+            },
+            "type": "array",
+            "title": "Services"
+          }
+        },
+        "type": "object",
+        "required": [
+          "provider",
+          "model",
+          "external",
+          "problem",
+          "month_start",
+          "budget_idr",
+          "spent_idr",
+          "estimated_idr",
+          "calls",
+          "pending",
+          "private",
+          "failed",
+          "done",
+          "profile_version",
+          "services"
+        ],
+        "title": "AIStatus"
+      },
       "AccessErrorDetail": {
         "properties": {
           "code": {
@@ -1328,6 +1632,29 @@
           "title"
         ],
         "title": "PortalLink"
+      },
+      "Service": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "text"
+        ],
+        "title": "Service"
       },
       "SourceAccess": {
         "properties": {
@@ -1576,6 +1903,88 @@
         ],
         "title": "SourceRead"
       },
+      "TenderAnalysisRead": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "done",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "local_only": {
+            "type": "boolean",
+            "title": "Local Only"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "high",
+                  "medium",
+                  "low",
+                  "unknown"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "evidence": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence"
+          },
+          "unknowns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknowns"
+          },
+          "assessed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assessed At"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "local_only"
+        ],
+        "title": "TenderAnalysisRead"
+      },
       "TenderDetail": {
         "properties": {
           "links": {
@@ -1813,6 +2222,16 @@
             "type": "boolean",
             "title": "Restricted",
             "default": false
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TenderAnalysisRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "type": "string",
@@ -2217,6 +2636,16 @@
             "type": "boolean",
             "title": "Restricted",
             "default": false
+          },
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TenderAnalysisRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "type": "string",

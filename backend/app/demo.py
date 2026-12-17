@@ -3,11 +3,14 @@
 from datetime import UTC, datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
-from sqlalchemy import delete, select
+from sqlalchemy import Engine, delete, select
 from sqlalchemy.orm import Session
 
+from app.ai.contract import MAX_OUTPUT, AnalysisRequest, validate_result
+from app.ai.providers import SimulatedProvider
 from app.db import get_engine
-from app.models import Tender, TenderCheck
+from app.models import Analysis, Tender, TenderAnalysis, TenderCheck, TenderVersion
+from app.modules.analysis import link_tenders
 from app.modules.sources import save_source, validate_url
 from app.modules.tender_types import CheckResult
 from app.modules.tenders import record_check
@@ -130,8 +133,47 @@ def replay(session: Session, now: datetime) -> None:
             )
 
 
+def assess(engine: Engine, now: datetime) -> None:
+    """Assess samples with the local simulation, leaving the first two unrated."""
+    with Session(engine) as session, session.begin():
+        link_tenders(session, now, samples=True)
+        unrated = []
+        for analysis, tender, payload in session.execute(
+            select(Analysis, TenderAnalysis, TenderVersion.payload)
+            .join(TenderAnalysis, TenderAnalysis.key == Analysis.key)
+            .join(TenderVersion, TenderVersion.id == TenderAnalysis.version_id)
+            .join(Tender, Tender.id == TenderAnalysis.tender_id)
+            .where(Tender.is_sample)
+        ).all():
+            if payload["title"] in {PACKAGES[0][0], PACKAGES[1][0]}:
+                session.delete(tender)
+                unrated.append(analysis.key)
+            elif analysis.status != "done":
+                request = AnalysisRequest.model_validate(analysis.input)
+                answer = SimulatedProvider().complete(
+                    "", request.model_dump_json(), MAX_OUTPUT
+                )
+                analysis.result = validate_result(request, answer.text).model_dump()
+                analysis.status = "done"
+                analysis.provider = SimulatedProvider.name
+                analysis.model = SimulatedProvider.model
+                analysis.completed_at = now
+        session.flush()
+        # Nothing else may spend money on leftover sample input.
+        session.execute(
+            delete(Analysis).where(
+                Analysis.key.in_(unrated),
+                Analysis.status == "pending",
+                Analysis.key.not_in(select(TenderAnalysis.key)),
+            )
+        )
+
+
 if __name__ == "__main__":
+    started = datetime.now(UTC)
     with Session(get_engine()) as session, session.begin():
-        replay(session, datetime.now(UTC))
+        replay(session, started)
+    assess(get_engine(), started)
+    with Session(get_engine()) as session:
         count = len(session.scalars(select(Tender.id).where(Tender.is_sample)).all())
     print(f"{count} paket contoh tersimpan. Buka /tenders untuk melihatnya.")

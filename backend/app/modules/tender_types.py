@@ -17,7 +17,7 @@ from app.modules.sources import validate_url
 CheckStatus = Literal["complete", "partial", "failed", "access_required"]
 DetailStatus = Literal["available", "access_required", "unavailable"]
 RegistrationStatus = Literal["open", "closed", "cancelled", "upcoming", "unknown"]
-TenderSort = Literal["deadline", "newest", "hps_desc", "title"]
+TenderSort = Literal["deadline", "newest", "hps_desc", "title", "relevance"]
 Rupiah = Annotated[int, Field(strict=True, ge=0)]
 ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 ISO_DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[T ]")

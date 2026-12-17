@@ -9,6 +9,7 @@ from sqlalchemy import Numeric, cast, func, select
 from sqlalchemy.orm import Session, aliased
 
 from app.api.tender_schemas import (
+    TenderAnalysisRead,
     TenderDetail,
     TenderList,
     TenderQuery,
@@ -16,7 +17,15 @@ from app.api.tender_schemas import (
     TenderSource,
     TenderVersionRead,
 )
-from app.models import Source, Tender, TenderCheck, TenderObservation, TenderVersion
+from app.models import (
+    Analysis,
+    Source,
+    Tender,
+    TenderAnalysis,
+    TenderCheck,
+    TenderObservation,
+    TenderVersion,
+)
 from app.modules.sources import validate_url
 from app.modules.tender_types import (
     CheckResult,
@@ -384,6 +393,7 @@ def _tender_read(
     payload: dict,
     check: TenderCheck,
     now: datetime,
+    analysis: Analysis | None = None,
 ) -> TenderRead:
     data = TenderData.model_validate(payload)
     status, reason = registration_state(data, now)
@@ -399,7 +409,22 @@ def _tender_read(
         check_status=check.status,
         check_reason=check.reason,
         observed_at=observed_at,
+        analysis=_analysis_read(analysis) if analysis else None,
     )
+
+
+def _analysis_read(analysis: Analysis) -> TenderAnalysisRead:
+    read = TenderAnalysisRead(status=analysis.status, local_only=analysis.local_only)
+    if analysis.result is not None:
+        result = analysis.result
+        evidence = {item["id"]: item["text"] for item in analysis.input["evidence"]}
+        read.level = result["level"]
+        read.reason = result["reason"]
+        read.unknowns = result["unknowns"]
+        read.evidence = [evidence[key] for key in result["evidence_ids"]]
+        read.assessed_at = analysis.completed_at
+        read.simulated = analysis.provider == "simulation"
+    return read
 
 
 def _sort_key(tender: TenderRead, sort: TenderSort) -> tuple:
@@ -414,7 +439,10 @@ def _sort_key(tender: TenderRead, sort: TenderSort) -> tuple:
         return -published_at.timestamp(), tender.id
     if sort == "hps_desc":
         return tender.hps is None, -(tender.hps or 0), tender.id
+    level = tender.analysis.level if tender.analysis else None
+    rank = {"high": 0, "medium": 1, "low": 3}.get(level or "unknown", 2)
     return (
+        rank if sort == "relevance" else 0,
         tender.registration_end is None,
         _as_instant(tender.registration_end)
         if tender.registration_end
@@ -427,10 +455,12 @@ def search_tenders(session: Session, query: TenderQuery, now: datetime) -> Tende
     latest = _latest_versions().subquery()
     observations = _observation_summary()
     statement = (
-        select(Tender, Source, observations.c.observed_at, latest.c.payload)
+        select(Tender, Source, observations.c.observed_at, latest.c.payload, Analysis)
         .join(Source, Source.id == Tender.source_id)
         .join(latest, latest.c.tender_id == Tender.id)
         .join(observations, observations.c.tender_id == Tender.id)
+        .outerjoin(TenderAnalysis, TenderAnalysis.tender_id == Tender.id)
+        .outerjoin(Analysis, Analysis.key == TenderAnalysis.key)
     )
     if query.q and query.q.strip():
         term = query.q.strip()
@@ -468,8 +498,9 @@ def search_tenders(session: Session, query: TenderQuery, now: datetime) -> Tende
             payload,
             checks[(source.id, tender.is_sample)],
             now,
+            analysis,
         )
-        for tender, source, observed_at, payload in session.execute(statement)
+        for tender, source, observed_at, payload, analysis in session.execute(statement)
     ]
     if query.status is not None:
         candidates = [
@@ -544,6 +575,11 @@ def fetch_tender(
         versions[0].model_dump(exclude={"id", "observed_at"}),
         check,
         now,
+        session.scalar(
+            select(Analysis)
+            .join(TenderAnalysis, TenderAnalysis.key == Analysis.key)
+            .where(TenderAnalysis.tender_id == tender.id)
+        ),
     )
     return TenderDetail(
         **current.model_dump(), versions=versions, check_count=check_count

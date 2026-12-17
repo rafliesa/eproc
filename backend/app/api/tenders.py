@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm import Session
 
+from app.api.errors import ApiError
 from app.api.session import AUTH_RESPONSE, require_login
 from app.api.sources import STORAGE_RESPONSE
 from app.api.tender_schemas import (
@@ -15,6 +16,7 @@ from app.api.tender_schemas import (
     TenderQuery,
 )
 from app.db import get_engine
+from app.modules.analysis import retry_analysis
 from app.modules.tender_types import TenderData
 from app.modules.tenders import fetch_tender, search_tenders, utc_now
 
@@ -81,6 +83,16 @@ EXAMPLE_TENDER = {
     "check_status": "complete",
     "check_reason": None,
     "observed_at": EXAMPLE_CHECKED_AT,
+    "analysis": {
+        "status": "done",
+        "local_only": False,
+        "level": "low",
+        "reason": "Pekerjaan berupa pengadaan alat laboratorium.",
+        "evidence": ["Pengadaan peralatan laboratorium"],
+        "unknowns": [],
+        "assessed_at": EXAMPLE_CHECKED_AT,
+        "simulated": True,
+    },
 }
 EXAMPLE_LOCKED = {
     **EXAMPLE_TENDER,
@@ -99,6 +111,7 @@ EXAMPLE_LOCKED = {
     "status_reason": "Jadwal pendaftaran belum diketahui.",
     "check_status": "partial",
     "check_reason": "Detail memerlukan akses vendor.",
+    "analysis": None,
 }
 EXAMPLE_LIST = {"page": 1, "page_size": 10}
 EXAMPLE_DETAIL = {
@@ -209,3 +222,15 @@ def get_tender(
     if tender is None:
         return JSONResponse(status_code=404, content=TENDER_NOT_FOUND)
     return tender
+
+
+@router.post(
+    "/{id}/analysis",
+    status_code=202,
+    responses={404: NOT_FOUND_RESPONSE, 422: QUERY_RESPONSE, 503: STORAGE_RESPONSE},
+)
+def assess_again(id: UUID, now: Annotated[datetime, Depends(utc_now)]) -> None:
+    """Queue a new relevance assessment at the user's request."""
+    with Session(get_engine()) as session, session.begin():
+        if not retry_analysis(session, str(id), now):
+            raise ApiError(404, *TENDER_NOT_FOUND["error"].values())

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, BaseModel, Field
 
+from app.ai.contract import Level
 from app.modules.tender_types import (
     CheckStatus,
     RegistrationStatus,
@@ -24,7 +25,20 @@ class TenderQuery(BaseModel):
     page_size: Annotated[int, Field(ge=1, le=100)] = 10
 
 
+class TenderAnalysisRead(BaseModel):
+    status: Literal["pending", "done", "failed"]
+    # A restricted tender is not sent to an external provider.
+    local_only: bool
+    level: Level | None = None
+    reason: str | None = None
+    evidence: list[str] = Field(default_factory=list)
+    unknowns: list[str] = Field(default_factory=list)
+    assessed_at: AwareDatetime | None = None
+    simulated: bool = False
+
+
 class TenderRead(TenderData):
+    analysis: TenderAnalysisRead | None = None
     id: str
     source_id: str
     source_url: str

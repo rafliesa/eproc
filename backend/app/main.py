@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.access import INVALID_ACCESS
 from app.api.access import router as access_router
+from app.api.ai import router as ai_router
 from app.api.errors import ApiError, error_content
 from app.api.session import INVALID_LOGIN
 from app.api.session import router as session_router
@@ -19,6 +20,7 @@ app.include_router(session_router)
 app.include_router(access_router)
 app.include_router(sources_router)
 app.include_router(tenders_router)
+app.include_router(ai_router)
 
 
 @app.exception_handler(ApiError)
