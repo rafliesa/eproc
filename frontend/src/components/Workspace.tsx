@@ -42,6 +42,11 @@ function Guide() {
             Baris bermasalah akan dilaporkan. Impor ulang tidak menggandakan URL
             yang sama.
           </p>
+          <h3>Tambah URL</h3>
+          <p>
+            Masukkan alamat lengkap halaman pengadaan, tanpa kata sandi atau
+            token. Jika sudah ada, sumber yang sama akan ditampilkan.
+          </p>
           <h3>Belum diperiksa</h3>
           <p>
             Alamat sudah disimpan. Aplikasi belum mengambil data tender dari

@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { SourcesPage } from "./SourcesPage";
@@ -56,6 +56,26 @@ describe("Sumber", () => {
     expect(screen.getByText("Tidak ada sumber yang cocok")).toBeVisible();
     await user.click(screen.getByText("Lihat semua sumber"));
     expect(screen.getByText("example.org")).toBeVisible();
+  });
+
+  it("shows the existing source even when it was excluded by the current filter", async () => {
+    const { user, request } = openPage(
+      Response.json({ items: [source] }),
+      Response.json(source),
+      Response.json({ items: [source] }),
+    );
+    await user.click(await screen.findByRole("link", { name: "Manual" }));
+    await user.click(await screen.findByRole("button", { name: "Tambah URL" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.type(dialog.getByLabelText("URL portal"), source.url);
+    await user.click(dialog.getByText("Simpan sumber"));
+    expect(await screen.findByText(/sudah terdaftar/)).toBeVisible();
+    expect(await screen.findAllByText("example.org")).toHaveLength(1);
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      "/api/sources",
+      expect.objectContaining({ body: JSON.stringify({ url: source.url }) }),
+    );
   });
 
   it("keeps the last known list visible on refresh failure, and offers a retry", async () => {

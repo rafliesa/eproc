@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { Workspace } from "@/components/Workspace";
 import { PortalIllustration } from "@/components/PortalIllustration";
-import { importSources, listSources } from "./api";
+import { importSources, listSources, type Source } from "./api";
+import { AddSource } from "./AddSource";
 
 const SourceTable = lazy(() => import("./SourceTable"));
 
@@ -19,7 +20,7 @@ export function SourcesPage() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [term, setTerm] = useState("");
-
+  const [saved, setSaved] = useState<{ source: Source; created: boolean }>();
   const query = useQuery({ queryKey: ["sources"], queryFn: listSources });
   const sources = query.data ?? [];
   const excelCount = sources.filter((s) => s.source_number !== null).length;
@@ -31,12 +32,18 @@ export function SourcesPage() {
 
   const importer = useMutation({
     mutationFn: importSources,
-
+    onMutate: () => setSaved(undefined),
     onSuccess: async () => {
       showAll();
       await query.refetch();
     },
   });
+  const onSave = async (source: Source, created: boolean) => {
+    importer.reset();
+    showAll();
+    setSaved({ source, created });
+    await query.refetch();
+  };
   const report = importer.data;
   const actions = (
     <div className="actions">
@@ -48,6 +55,7 @@ export function SourcesPage() {
         <FileSpreadsheet className="excel" size={17} />
         {importer.isPending ? "Mengimpor…" : "Impor Excel"}
       </button>
+      <AddSource disabled={importer.isPending} onSave={onSave} />
     </div>
   );
 
@@ -60,6 +68,9 @@ export function SourcesPage() {
       return false;
     return url.toLowerCase().includes(search) || String(n ?? "") === search;
   });
+  const selected = filtered.findIndex((s) => s.id === saved?.source.id);
+  if (selected > 0) filtered.unshift(...filtered.splice(selected, 1));
+
   return (
     <Workspace
       counts={
@@ -95,28 +106,35 @@ export function SourcesPage() {
           {importer.error.message}
         </div>
       )}
-      {report && (
+      {(report || saved) && (
         <div className="notice" role="status">
           <CheckCircle2 />
           <div className="grow">
-            <>
-              <strong>Impor selesai</strong> · {report.created} sumber baru,{" "}
-              {report.existing} sudah terdaftar.
-              {report.errors.map(({ cell, source_number }) => (
-                <p key={cell}>
-                  Sel <b>{cell}</b>
-                  {source_number !== null &&
-                    " (No. " + source_number + ")"}{" "}
-                  dilewati karena URL tidak valid.
-                </p>
-              ))}
-            </>
+            {report && (
+              <>
+                <strong>Impor selesai</strong> · {report.created} sumber baru,{" "}
+                {report.existing} sudah terdaftar.
+                {report.errors.map(({ cell, source_number }) => (
+                  <p key={cell}>
+                    Sel <b>{cell}</b>
+                    {source_number !== null &&
+                      " (No. " + source_number + ")"}{" "}
+                    dilewati karena URL tidak valid.
+                  </p>
+                ))}
+              </>
+            )}
+            {saved &&
+              (saved.created
+                ? "Sumber berhasil ditambahkan."
+                : "Sumber sudah terdaftar. Tidak ada duplikat yang dibuat.")}
           </div>
           <button
             className="icon"
             aria-label="Tutup pemberitahuan"
             onClick={() => {
               importer.reset();
+              setSaved(undefined);
             }}
           >
             <X />
@@ -133,7 +151,8 @@ export function SourcesPage() {
           <PortalIllustration />
           <h2>Belum ada sumber</h2>
           <p>
-            Impor daftar portal dari <strong>Data.xlsx</strong>.
+            Impor daftar portal dari <strong>Data.xlsx</strong> atau tambahkan
+            URL pengadaan satu per satu.
           </p>
           {actions}
         </section>
@@ -177,9 +196,14 @@ export function SourcesPage() {
             }
           >
             <SourceTable
-              key={JSON.stringify([term, pathname, report?.created])}
+              key={JSON.stringify([
+                term,
+                pathname,
+                saved?.source.id,
+                report?.created,
+              ])}
               sources={filtered}
-
+              highlight={saved?.source.id}
               clear={showAll}
             />
           </Suspense>
