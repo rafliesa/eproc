@@ -196,3 +196,19 @@ def test_malformed_values_are_distinguished_from_missing_values():
     assert first.registration_end is None
     assert first.published_at == datetime(2026, 12, 15, 6, tzinfo=UTC)
     assert first.evidence["hps"] == "Detail · Nilai HPS: Rp 1.000,05"
+
+
+def test_malformed_detail_keeps_the_valid_list_value_and_evidence():
+    table = """
+        <table>
+          <tr><th>Kode Tender</th><th>Nama Paket</th><th>HPS</th></tr>
+          <tr><td>001</td><td><a href="/detail">Paket</a></td><td>Rp 2.000</td></tr>
+        </table>
+    """
+    detail = "<dl><dt>Kode</dt><dd>001</dd><dt>HPS</dt><dd>Rp 5.000,05</dd></dl>"
+
+    result = parse_table(table, LIST_URL, lambda _: detail)
+
+    assert result.status == "partial"
+    assert result.items[0].hps == 2_000
+    assert result.items[0].evidence["hps"] == "Daftar · HPS: Rp 2.000"

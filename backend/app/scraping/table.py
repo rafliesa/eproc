@@ -196,6 +196,16 @@ def _date(raw: str) -> date | datetime | None:
     return None
 
 
+def _rupiah(raw: str) -> int | None:
+    match = RUPIAH.fullmatch(raw)
+    if match is None:
+        return None
+    try:
+        return int(match[1].replace(".", ""))
+    except ValueError:
+        return None
+
+
 def _values(
     fields: dict[str, tuple[str, str]], source: str, evidence: dict[str, str]
 ) -> tuple[dict, bool]:
@@ -205,11 +215,7 @@ def _values(
         if field == "official_url" or _normalized(raw) in MISSING:
             continue
         if field in MONEY_FIELDS:
-            amount = RUPIAH.fullmatch(raw)
-            digits = amount[1].replace(".", "").lstrip("0") if amount else None
-            value = (
-                int(digits or "0") if digits is not None and len(digits) <= 19 else None
-            )
+            value = _rupiah(raw)
             if value is not None:
                 values["currency"] = "IDR"
         elif field in DATE_FIELDS:
@@ -262,7 +268,9 @@ def _read_detail(
         values["detail_status"] = "unavailable"
         return False
     values.update(detail, detail_status="available")
-    evidence.update(detail_evidence)
+    for field, reference in detail_evidence.items():
+        if field in detail or field not in evidence:
+            evidence[field] = reference
     return not malformed
 
 
