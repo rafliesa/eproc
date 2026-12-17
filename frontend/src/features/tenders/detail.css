@@ -157,3 +157,23 @@
     font-size: 22px;
   }
 }
+.documents a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.documents a:hover {
+  text-decoration: underline;
+}
+.documents details {
+  margin-top: 8px;
+  border: 0;
+  padding: 0;
+}
+.documents details p {
+  max-height: 320px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}

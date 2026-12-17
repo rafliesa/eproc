@@ -77,6 +77,10 @@ function VersionHistory({ tender }: { tender: TenderDetail }) {
           <div key={version.id} className="revision">
             <strong>Versi {tender.versions.length - i}</strong>{" "}
             <span>· {dateLabel(version.observed_at)}</span>
+            {older &&
+              JSON.stringify(older.links) !== JSON.stringify(version.links) && (
+                <p>Jadwal atau dokumen pendukung berubah.</p>
+              )}
             {!older ? (
               <p>Pertama kali tercatat</p>
             ) : (
@@ -130,8 +134,7 @@ function Info({ tender: t }: { tender: TenderDetail }) {
         </div>
         {t.is_sample && (
           <p className="sub">
-            Data simulasi lokal. Tautan mengarah ke beranda pengadaan, bukan ke
-            paket nyata.
+            Data simulasi lokal. Tautan mengarah ke beranda pengadaan.
           </p>
         )}
       </section>
@@ -186,6 +189,38 @@ function Info({ tender: t }: { tender: TenderDetail }) {
             <h3>Relevansi</h3>
             <p>Belum dinilai</p>
           </section>
+          {t.links.length > 0 && (
+            <section className="panel info documents">
+              <h2>
+                <FileText />
+                Jadwal dan dokumen
+              </h2>
+              {t.links.map((link) => (
+                <div key={link.kind + link.url}>
+                  <h3>
+                    {
+                      {
+                        kak: "Kerangka acuan kerja",
+                        schedule: "Jadwal resmi",
+                        attachment: "Lampiran",
+                      }[link.kind]
+                    }
+                  </h3>
+                  <a href={link.url} target="_blank" rel="noopener noreferrer">
+                    {link.title} <ArrowUpRight size={15} />
+                  </a>
+                  {link.text ? (
+                    <details>
+                      <summary>Teks yang terbaca</summary>
+                      <p>{link.text}</p>
+                    </details>
+                  ) : (
+                    <p>Teks belum tersedia. Periksa dokumen resmi.</p>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
           <VersionHistory tender={t} />
         </div>
         <div>

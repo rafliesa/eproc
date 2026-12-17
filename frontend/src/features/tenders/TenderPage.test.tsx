@@ -47,6 +47,14 @@ it("preserves the original list state and shows evidence of a changed deadline",
       id: "1",
       source_id: "s",
       source_url: "https://example.org/",
+      links: [
+        {
+          kind: "kak",
+          title: "KAK Pengadaan",
+          url: "https://example.org/kak.pdf",
+          text: "Huruf timbul",
+        },
+      ],
       is_sample: false,
       registration_status: "closed",
       status_reason: "Pendaftaran telah selesai.",
@@ -62,6 +70,11 @@ it("preserves the original list state and shows evidence of a changed deadline",
   expect(await screen.findByText("Papan gedung")).toBeVisible();
   expect(screen.getByText("Pemeriksaan terakhir gagal")).toBeVisible();
   expect(screen.getByText("Selesai")).toBeVisible();
+  expect(screen.getByRole("link", { name: "KAK Pengadaan" })).toHaveAttribute(
+    "href",
+    "https://example.org/kak.pdf",
+  );
+  expect(screen.getByText("Huruf timbul")).toBeInTheDocument();
   expect(screen.getByText("Tutup")).toBeVisible();
   expect(screen.getByText(/12 Des 2026 → 16 Des 2026/)).toBeVisible();
   expect(screen.getByText("Buka portal resmi")).toHaveAttribute(

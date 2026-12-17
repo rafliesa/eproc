@@ -4,6 +4,16 @@ import { sourceUrlSchema } from "../sources/api";
 const text = z.string().nullish();
 const amount = z.number().int().nonnegative().nullish();
 const data = z.object({
+  links: z
+    .array(
+      z.object({
+        kind: z.enum(["kak", "attachment", "schedule"]),
+        title: z.string(),
+        url: sourceUrlSchema,
+        text,
+      }),
+    )
+    .default([]),
   code: text,
   title: z.string(),
   organizer: text,
