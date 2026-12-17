@@ -1,79 +1,16 @@
 """U-01 dan U-02 pada aplikasi lokal dengan basis data uji kosong."""
 
 import json
-import os
 from pathlib import Path
-from shutil import which
 from urllib.parse import urlsplit
 
-import pytest
 from openpyxl import load_workbook
-from playwright.sync_api import Page, Response, Route, expect, sync_playwright
+from playwright.sync_api import Page, Response, expect
 
 SOURCES_API = "/api/sources"
 SOURCE_COUNT = 54
 URL_CASES = (19, 23, 31, 40, 48)
 MANUAL_URL = "https://pengadaan.example.invalid/daftar?tahun=2026#/tender"
-
-
-@pytest.fixture
-def local_app():
-    base_url = os.environ.get("E2E_BASE_URL")
-    if not base_url:
-        pytest.skip(
-            "Tetapkan E2E_BASE_URL untuk aplikasi lokal dengan basis data uji kosong."
-        )
-
-    address = urlsplit(base_url)
-    if (
-        address.scheme not in {"http", "https"}
-        or address.hostname not in {"127.0.0.1", "::1", "localhost"}
-        or address.username is not None
-        or address.path not in {"", "/"}
-        or address.query
-        or address.fragment
-    ):
-        pytest.fail("E2E_BASE_URL harus berupa origin HTTP(S) pada loopback.")
-
-    def origin(url: str):
-        address = urlsplit(url)
-        port = address.port or {"http": 80, "https": 443}.get(address.scheme)
-        return address.scheme, address.hostname, port
-
-    app_origin = origin(base_url)
-    external_requests = []
-
-    def stay_local(route: Route) -> None:
-        url = route.request.url
-        if origin(url) == app_origin:
-            route.continue_()
-        else:
-            external_requests.append(url)
-            route.abort()
-
-    executable = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH") or which(
-        "google-chrome"
-    )
-    with sync_playwright() as playwright:
-        # Browser background services can bypass page routes. Disable external
-        # name resolution as well as blocking external requests in the context.
-        browser = playwright.chromium.launch(
-            executable_path=executable,
-            args=[
-                "--no-proxy-server",
-                "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1, EXCLUDE [::1]",
-                "--disable-quic",
-            ],
-        )
-        context = browser.new_context(service_workers="block")
-        context.route("**/*", stay_local)
-        yield context.new_page(), base_url
-        context.close()
-        browser.close()
-
-    assert not external_requests, (
-        f"Browser mencoba mengakses origin lain: {external_requests}"
-    )
 
 
 def api_response(response: Response, method: str, path: str = SOURCES_API) -> bool:

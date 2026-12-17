@@ -94,6 +94,8 @@ with socket.socket() as api, socket.socket() as web:
         start_app
         wait_for_app
         uv run --locked --project backend pytest -q tests/test_sources_e2e.py
+        (cd backend && uv run --locked python -m app.demo)
+        uv run --locked --project backend pytest -q tests/test_tenders_e2e.py
         ;;
     *)
         echo "Gunakan $0 dev|test|e2e." >&2
