@@ -1,11 +1,14 @@
-"""Print queue age, recent checks and stored totals as JSON for operators."""
+"""Print queue age and stored totals as JSON, or a coverage table per source."""
 
 import json
+import sys
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
+from app.api.schemas import SourceList
+from app.api.sources import list_sources
 from app.db import get_engine
 from app.models import Source, SourceSchedule, Tender, TenderCheck, TenderVersion
 from app.modules.jobs import CHECK_INTERVAL
@@ -40,6 +43,33 @@ def read_status(session: Session, now: datetime) -> dict:
     }
 
 
+def coverage_table(sources: SourceList) -> str:
+    lines = [
+        "| No. | Sumber | Hasil | Halaman | Paket | Terkunci | Lengkap terakhir | Keterangan |",
+        "| ---: | --- | --- | ---: | ---: | ---: | --- | --- |",
+    ]
+    for source in sources.items:
+        coverage = source.coverage
+        success = coverage.last_success_at
+        cells = [
+            source.source_number or "",
+            source.url,
+            coverage.status,
+            coverage.pages,
+            coverage.package_count,
+            coverage.locked_count,
+            success.isoformat(timespec="minutes") if success else "",
+            coverage.reason or "",
+        ]
+        lines.append(
+            "| " + " | ".join(str(cell).replace("|", "%7C") for cell in cells) + " |"
+        )
+    return "\n".join(lines)
+
+
 if __name__ == "__main__":
-    with Session(get_engine()) as session:
-        print(json.dumps(read_status(session, utc_now())))
+    if sys.argv[1:] == ["--sources"]:
+        print(coverage_table(list_sources()))
+    else:
+        with Session(get_engine()) as session:
+            print(json.dumps(read_status(session, utc_now())))
