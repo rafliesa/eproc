@@ -99,7 +99,13 @@
                         {
                           "id": "s1",
                           "source_number": 19,
-                          "url": "https://example.org/pengadaan?tahun=2026#/daftar"
+                          "url": "https://example.org/pengadaan?tahun=2026#/daftar",
+                          "coverage": {
+                            "status": "queued",
+                            "next_check_at": "2026-12-17T04:00:00Z",
+                            "pages": 0,
+                            "package_count": 0
+                          }
                         }
                       ]
                     }
@@ -823,6 +829,113 @@
         ],
         "title": "PortalLink"
       },
+      "SourceCoverage": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "unscheduled",
+              "queued",
+              "running",
+              "complete",
+              "partial",
+              "failed",
+              "access_required"
+            ],
+            "title": "Status"
+          },
+          "checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "next_check_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Check At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages"
+          },
+          "package_count": {
+            "type": "integer",
+            "title": "Package Count"
+          },
+          "list_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Url"
+          },
+          "resume_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resume Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checked_at",
+          "last_success_at",
+          "next_check_at",
+          "reason",
+          "pages",
+          "package_count",
+          "list_url",
+          "resume_url"
+        ],
+        "title": "SourceCoverage"
+      },
       "SourceInput": {
         "properties": {
           "url": {
@@ -841,7 +954,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/SourceRead"
+              "$ref": "#/components/schemas/SourceListItem"
             },
             "type": "array",
             "title": "Items"
@@ -852,6 +965,40 @@
           "items"
         ],
         "title": "SourceList"
+      },
+      "SourceListItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Number"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/SourceCoverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source_number",
+          "url",
+          "coverage"
+        ],
+        "title": "SourceListItem"
       },
       "SourceRead": {
         "properties": {

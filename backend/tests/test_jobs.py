@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.models import Source, SourceSchedule, TenderCheck
 from app.modules.jobs import CHECK_INTERVAL, enqueue_due, run_one
 from app.modules.sources import save_source, validate_url
-from app.modules.tender_types import CheckResult
+from app.modules.tender_types import CheckResult, TenderData
 from app.modules.tenders import record_check
 from tests.conftest import BACKEND
 
@@ -59,7 +59,7 @@ def test_four_scheduled_checks_over_24h_with_one_failing_portal(database):
             assert {check.status for check in checks} == {expected}
 
 
-def test_workers_do_not_overlap_and_keep_other_sources_available(database):
+def test_workers_do_not_overlap_and_keep_other_sources_available(client, database):
     first = add_source(database, "first")
     second = add_source(database, "second", now=START + timedelta(seconds=1))
     now = START + timedelta(seconds=2)
@@ -80,9 +80,12 @@ def test_workers_do_not_overlap_and_keep_other_sources_available(database):
         work = workers.submit(run_one, database, slow_check, lambda: now)
         try:
             assert running.wait(8)
-            with Session(database) as session:
-                assert session.get(SourceSchedule, first).started_at == now
-                assert session.get(SourceSchedule, second).started_at is None
+            coverage = {
+                item["id"]: item["coverage"]
+                for item in client.get("/api/sources").json()["items"]
+            }
+            assert coverage[first]["status"] == "running"
+            assert coverage[second]["status"] == "queued"
             assert run_one(database, other_check, lambda: now)
             assert not run_one(database, other_check, lambda: now)
             assert enqueue_due(database, now + CHECK_INTERVAL * 2) == 1
@@ -124,6 +127,64 @@ def test_interrupted_worker_recovers_same_job_and_coalesces_missed_intervals(dat
         assert (schedule.due_at - first_periodic_at) % CHECK_INTERVAL == timedelta(0)
         assert schedule.started_at is None
         assert session.scalar(select(func.count()).select_from(TenderCheck)) == 1
+
+
+def test_coverage_counts_real_packages_and_retains_prior_success(client, database):
+    source_id = add_source(database, "coverage")
+    result = CheckResult(
+        status="complete",
+        pages=2,
+        list_url="https://coverage.example.org/list",
+        items=[
+            TenderData(
+                title="Pengadaan contoh",
+                official_url="https://coverage.example.org/detail/1",
+                source_status="Diumumkan",
+            )
+        ],
+    )
+    with Session(database) as session, session.begin():
+        record_check(
+            session, source_id, result, START + timedelta(days=1), is_sample=True
+        )
+
+    def coverage():
+        return client.get("/api/sources").json()["items"][0]["coverage"]
+
+    assert coverage()["checked_at"] is None
+    assert run_one(database, lambda _: result, lambda: START)
+    assert coverage() == {
+        "status": "complete",
+        "checked_at": "2026-12-17T00:00:00Z",
+        "last_success_at": "2026-12-17T00:00:00Z",
+        "next_check_at": coverage()["next_check_at"],
+        "reason": None,
+        "pages": 2,
+        "package_count": 1,
+        "list_url": "https://coverage.example.org/list",
+        "resume_url": None,
+    }
+    next_check = datetime.fromisoformat(coverage()["next_check_at"])
+    assert enqueue_due(database, next_check) == 1
+    assert coverage()["status"] == "queued"
+    result = CheckResult(
+        status="partial",
+        pages=1,
+        list_url="https://coverage.example.org/list",
+        resume_url="https://coverage.example.org/list?page=2",
+        items=result.items * 2,
+        reason="Halaman berikutnya tidak tersedia.",
+    )
+    assert run_one(database, lambda _: result, lambda: next_check)
+    assert coverage()["status"] == "partial"
+    assert coverage()["reason"] == result.reason
+    assert coverage()["resume_url"] == result.resume_url
+    assert coverage()["package_count"] == 1
+    assert coverage()["last_success_at"] == "2026-12-17T00:00:00Z"
+    assert (
+        datetime.fromisoformat(coverage()["next_check_at"])
+        == next_check + CHECK_INTERVAL
+    )
 
 
 def test_invalid_result_is_recorded_as_failure(database):
@@ -191,3 +252,25 @@ def test_migration_backfills_existing_source_preserving_real_checks(database):
         assert schedule.started_at is None
         assert schedule.next_at - schedule.due_at == CHECK_INTERVAL
         assert session.scalar(select(TenderCheck.checked_at)) == START
+
+
+def test_sample_only_source_is_unscheduled_until_registered(client, database):
+    url = validate_url("https://example.org/list")
+    with Session(database) as session, session.begin():
+        source, _ = save_source(session, url, queue_check=False)
+        record_check(
+            session,
+            source.id,
+            CheckResult(status="complete", items=[]),
+            START,
+            is_sample=True,
+        )
+
+    [item] = client.get("/api/sources").json()["items"]
+    assert item["coverage"]["status"] == "unscheduled"
+    assert item["coverage"]["checked_at"] is None
+    first = client.post("/api/sources", json={"url": url.original})
+    assert first.status_code == 200
+    assert first.json()["id"] == item["id"]
+    [item] = client.get("/api/sources").json()["items"]
+    assert item["coverage"]["status"] == "queued"

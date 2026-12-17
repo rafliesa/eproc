@@ -47,7 +47,9 @@ def test_workbook_import_and_resubmission(client, database):
         assert by_number[number]["url"] == url
         response = client.post("/api/sources", json={"url": url})
         assert response.status_code == 200
-        assert response.json() == by_number[number]
+        assert response.json() == {
+            key: value for key, value in by_number[number].items() if key != "coverage"
+        }
 
 
 def test_import_preserves_existing_manual_id_and_url(client, database):
@@ -80,7 +82,9 @@ def test_unique_source_under_concurrent_requests_and_long_url(client, database):
     assert sorted([first.status_code, second.status_code]) == [200, 201]
     assert first.json() == second.json()
     assert first.json()["url"] == url
-    assert client.get("/api/sources").json() == {"items": [first.json()]}
+    [item] = client.get("/api/sources").json()["items"]
+    assert item.pop("coverage")["status"] == "queued"
+    assert item == first.json()
 
     for distinct_url in (
         url.replace("k=1", "k=2"),

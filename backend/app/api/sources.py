@@ -2,18 +2,20 @@ from typing import Annotated
 
 from fastapi import APIRouter, Body, Response
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select, true
 from sqlalchemy.orm import Session
 
 from app.api.schemas import (
     ErrorResponse,
     ImportResult,
+    SourceCoverage,
     SourceInput,
     SourceList,
+    SourceListItem,
     SourceRead,
 )
 from app.db import get_engine
-from app.models import Source
+from app.models import Source, SourceSchedule, TenderCheck, TenderObservation
 from app.modules.sources import read_workbook, save_source, validate_url
 
 router = APIRouter(prefix="/api/sources", tags=["Sumber"])
@@ -22,6 +24,17 @@ SOURCE = {
     "id": "s1",
     "source_number": 19,
     "url": "https://example.org/pengadaan?tahun=2026#/daftar",
+}
+QUEUED_COVERAGE = {
+    "status": "queued",
+    "checked_at": None,
+    "last_success_at": None,
+    "next_check_at": "2026-12-17T04:00:00Z",
+    "reason": None,
+    "pages": 0,
+    "package_count": 0,
+    "list_url": None,
+    "resume_url": None,
 }
 INVALID_URL = {"error": {"code": "invalid_url", "message": "URL sumber tidak valid."}}
 STORAGE_UNAVAILABLE = {
@@ -88,7 +101,11 @@ def import_sources() -> ImportResult:
             "content": {
                 "application/json": {
                     "examples": {
-                        "berisi": {"value": {"items": [SOURCE]}},
+                        "berisi": {
+                            "value": {
+                                "items": [{**SOURCE, "coverage": QUEUED_COVERAGE}]
+                            }
+                        },
                         "kosong": {"value": {"items": []}},
                     }
                 }
@@ -98,13 +115,59 @@ def import_sources() -> ImportResult:
     },
 )
 def list_sources() -> SourceList:
+    real_checks = select(TenderCheck).where(
+        TenderCheck.source_id == Source.id, TenderCheck.is_sample.is_(False)
+    )
+    latest = real_checks.order_by(TenderCheck.checked_at.desc()).limit(1).lateral()
+    last_success_at = (
+        real_checks.with_only_columns(func.max(TenderCheck.checked_at))
+        .where(TenderCheck.status == "complete")
+        .correlate(Source)
+        .scalar_subquery()
+        .label("last_success_at")
+    )
+    package_count = (
+        select(func.count())
+        .where(TenderObservation.check_id == latest.c.id)
+        .scalar_subquery()
+        .label("package_count")
+    )
+    query = (
+        select(Source, SourceSchedule, latest, last_success_at, package_count)
+        .outerjoin(SourceSchedule, SourceSchedule.source_id == Source.id)
+        .outerjoin(latest, true())
+        .order_by(Source.source_number, Source.id)
+    )
     with Session(get_engine()) as session:
-        sources = session.scalars(
-            select(Source).order_by(Source.source_number, Source.id)
-        )
-        return SourceList(
-            items=[SourceRead.model_validate(source) for source in sources]
-        )
+        items = []
+        for row in session.execute(query):
+            source, schedule = row[:2]
+            status = row.status or "unscheduled"
+            next_check_at = None
+            if schedule is not None:
+                next_check_at = schedule.next_at
+                if schedule.started_at is not None:
+                    status = "running"
+                elif schedule.due_at is not None:
+                    status = "queued"
+                    next_check_at = schedule.due_at
+            items.append(
+                SourceListItem(
+                    **SourceRead.model_validate(source).model_dump(),
+                    coverage=SourceCoverage(
+                        status=status,
+                        checked_at=row.checked_at,
+                        last_success_at=row.last_success_at,
+                        next_check_at=next_check_at,
+                        reason=row.reason,
+                        pages=row.pages or 0,
+                        package_count=row.package_count,
+                        list_url=row.list_url,
+                        resume_url=row.resume_url,
+                    ),
+                )
+            )
+        return SourceList(items=items)
 
 
 @router.post(
