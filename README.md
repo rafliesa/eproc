@@ -10,6 +10,7 @@ Pemantau peluang pengadaan untuk satu pengguna internal PT Kharisma Cipta Kreasi
 - Untuk memahami tampilan dan implementasi, lihat [panduan antarmuka](docs/produk/antarmuka.md), [stack teknologi](docs/teknis/stack.md), dan [lingkungan pengembangan dan produksi](docs/operasi/lingkungan.md).
 - Untuk melanjutkan pekerjaan, baca [serah terima](docs/pengembangan/serah-terima.md), lalu pilih tahap di [rencana pengerjaan](docs/pengembangan/rencana.md).
 - Untuk bekerja secara paralel, gunakan [instruksi awal Agent Swarm](docs/agents/README.md) dan [papan tugas beserta prasyaratnya](docs/agents/task-board.md).
+- Sebelum membuat commit, ikuti [panduan commit atomik](docs/pengembangan/commit.md). Pisahkan perubahan yang punya tujuan berbeda.
 - Untuk meninjau portal, buka [inventaris 54 sumber](docs/sumber/inventaris.md). Data aslinya ada di [Data/Data.xlsx](Data/Data.xlsx).
 - Untuk mencari spesifikasi tertentu, buka [indeks dokumentasi](docs/README.md).
 

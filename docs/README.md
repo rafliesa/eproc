@@ -19,6 +19,7 @@
 | Bagaimana mengelola VPS, biaya, dan kegagalan? | [Kapasitas dan biaya](operasi/kapasitas-dan-biaya.md) |
 | Mana yang sudah disepakati dan mana yang masih terbuka? | [Catatan keputusan](pengembangan/keputusan.md) |
 | Apa urutan implementasinya? | [Rencana pengerjaan](pengembangan/rencana.md) |
+| Bagaimana memisahkan perubahan sebelum commit? | [Panduan commit atomik](pengembangan/commit.md) |
 | Bagaimana membuktikan suatu bagian selesai? | [Skenario penerimaan](pengembangan/pengujian.md) |
 | Bagaimana berpindah alat atau melanjutkan sesi? | [Serah terima](pengembangan/serah-terima.md) |
 

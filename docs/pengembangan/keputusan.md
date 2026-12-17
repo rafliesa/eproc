@@ -17,6 +17,7 @@
 | D-09 | Gunakan [pengembangan hibrida dan produksi Docker Compose](../operasi/lingkungan.md) pada Ubuntu tanpa panel. | Pengembangan harian memakai PostgreSQL dalam Docker dan proses aplikasi lokal. Uji Compose lengkap sebelum rilis. |
 | D-10 | Gunakan [dashboard responsif berbahasa Indonesia](../produk/antarmuka.md) dengan tema terang dan gelap. | Sediakan navigasi samping, pencarian global, tabel ringkas, status konsisten dan halaman detail tersendiri. |
 | D-11 | Gunakan [Agent Swarm](../agents/README.md) untuk membagi pekerjaan pengembangan. | Satu koordinator mengatur hingga tiga spesialis aktif sekaligus. Catat kontrak, kepemilikan berkas, prasyarat dan bukti uji dalam Markdown agar pekerjaan dapat dilanjutkan lintas alat. |
+| D-12 | Gunakan [commit atomik](commit.md) untuk setiap perubahan. | Pisahkan tujuan yang independen agar dapat ditinjau dan dibatalkan sendiri. Sertakan uji dan berkas pendukung yang diperlukan agar setiap revisi tetap konsisten. |
 
 ## Belum diputuskan
 
