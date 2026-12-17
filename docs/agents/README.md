@@ -6,11 +6,9 @@ Satu koordinator membagi pekerjaan kepada maksimal tiga spesialis aktif sekaligu
 
 ## Mulai dari satu instruksi
 
-Tahap 1 selesai. Setelah pemilik proyek meminta tahap berikutnya, berikan instruksi berikut kepada koordinator.
+Tahap 1 selesai. Pemilik proyek meminta pekerjaan berlanjut otomatis ke tahap berikutnya setelah kriteria penerimaan terpenuhi, tanpa menunggu konfirmasi ulang. Jika batas sesi tercapai, gunakan papan tugas dan serah terima untuk melanjutkan. Jika ada hambatan, kerjakan bagian lain yang tidak bergantung padanya. Hormati batas akses dan anggaran yang disepakati.
 
-> Kerjakan tahap 2 eProc sebagai koordinator. Baca README.md, docs/pengembangan/serah-terima.md dan docs/agents/README.md. Periksa kondisi berkas, lalu ikuti docs/agents/workflow.md dan docs/agents/task-board.md. Gunakan maksimal tiga spesialis sekaligus sesuai kemampuan alat dan pilihan model pengguna. Kerjakan hanya tugas yang prasyaratnya terpenuhi. Gunakan sampel lokal untuk daftar dan detail tender. Integrasikan hasil, jalankan U-03 sampai U-06, U-20 dan U-21, lalu catat hasil aktual dan hambatan. Ulangi uji tahap 1 untuk memeriksa regresi. Akhiri setelah tahap 2 tanpa mengakses portal, memakai API berbayar, atau memasang layanan di VPS.
-
-Instruksi ini dapat disalin sebagai teks biasa. Belum ada perintah otomatis untuk memulai agen. Bila mengganti tahap, sesuaikan pula ID uji dan izin akses dengan tugas tersebut.
+> Lanjutkan eProc sebagai koordinator. Baca README.md, docs/pengembangan/serah-terima.md dan docs/agents/README.md. Cocokkan kondisi berkas dengan docs/agents/task-board.md. Gunakan maksimal tiga spesialis GPT Sol sekaligus sesuai docs/agents/workflow.md. Pilih pekerjaan yang siap, integrasikan, uji, catat bukti dan buat commit atomik berbahasa Inggris. Lanjutkan ke tahap berikutnya setelah uji penerimaan lulus. Gunakan simulasi lokal saat akses vendor, izin atau anggaran belum tersedia.
 
 ## Pilih panduan sesuai tugas
 

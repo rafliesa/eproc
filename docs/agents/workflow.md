@@ -8,7 +8,7 @@
 2. **Bagikan konteks.** Catat pelaksana dan ubah status sebelum mengirim penugasan. Beri setiap spesialis ID, hasil, berkas yang boleh ditulis, dependensi, uji dan batas akses. Gunakan format di bawah agar sesi baru bisa bekerja tanpa riwayat.
 3. **Kerjakan dan uji.** Setiap spesialis memeriksa berkas awal, mengerjakan bagiannya, dan menjalankan pemeriksaan lokal yang tersedia. Laporkan hambatan beserta pekerjaan yang masih bisa dilanjutkan. Batasi proses bersamaan jika lingkungan uji dipakai bersama.
 4. **Gabungkan hasil.** Koordinator memeriksa perubahan per jalur dan hasil uji. Satukan kontrak serta migrasi sebelum menghubungkan konsumen. QA mengulang alur gabungan dengan masukan yang sama. Jika gagal, buka kembali tugas penyebab dan tunda tugas yang bergantung pada hasil itu.
-5. **Tutup atau lanjutkan.** Koordinator mencatat bukti dan memperbarui [serah terima](../pengembangan/serah-terima.md). Ambil tugas siap berikutnya dalam lingkup permintaan. Pada batas tahap, periksa semua syarat di [rencana](../pengembangan/rencana.md).
+5. **Tutup atau lanjutkan.** Koordinator mencatat bukti dan memperbarui [serah terima](../pengembangan/serah-terima.md). Ambil tugas siap berikutnya dalam lingkup permintaan. Pada batas tahap, periksa semua syarat di [rencana](../pengembangan/rencana.md). Jika lulus, lanjutkan otomatis sesuai [instruksi pemilik proyek](README.md).
 
 ## Commit saat agen bekerja paralel
 
