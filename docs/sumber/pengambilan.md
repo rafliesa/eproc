@@ -47,3 +47,13 @@ Tidak ada akun vendor saat awal proyek. Gunakan simulasi untuk pengujian login. 
 | `failed` | Tidak ada hasil tepercaya, misalnya struktur berubah atau koneksi gagal. | Pertahankan data lama dan catat penyebab. |
 
 Percobaan ulang terbatas berlaku untuk gangguan sementara. Ikuti waktu tunggu yang diberikan portal. Jika paket menghilang dari daftar, jangan langsung tandai selesai. Periksa detail atau tandai status belum terkonfirmasi.
+
+## Batas implementasi tahap 3
+
+[Penelusur](../../backend/app/scraping/discovery.py) mendukung tautan daftar, tabel, artikel, pagination berbasis tautan dan sebagian halaman dinamis. Cakupan dibatasi pada origin sumber. Peningkatan HTTP ke HTTPS pada host yang sama di port standar diizinkan. Domain terpisah untuk lampiran atau skrip belum didukung. Setiap koneksi memakai [transport terbatas](../../backend/app/scraping/transport.py) dengan pemeriksaan DNS, alamat IP tetap selama koneksi, paling banyak lima pengalihan dan waktu 15 detik per permintaan. Respons terkompresi yang mengabaikan permintaan identitas ditolak.
+
+Satu pemeriksaan memulai maksimal 100 permintaan termasuk permintaan browser, dengan anggaran isi 32 MiB. Pembaca daftar membatasi 20 halaman dan 80 permintaan dalam 60 detik. Batas waktu mengatur dimulainya permintaan. Pekerjaan yang sedang berjalan dapat berakhir lebih lambat. Pembaca PDF membatasi ekstraksi pada 15 halaman dan 12.000 karakter. PDF hasil pemindaian tanpa teks membutuhkan OCR yang belum tersedia.
+
+[Antrean](../../backend/app/modules/jobs.py) menyimpan satu slot per sumber. Migrasi 0003 menyebar pemeriksaan pertama sumber lama hingga 15 menit. Untuk sumber baru, pemeriksaan pertama langsung masuk antrean, lalu jadwal berkala pertama dimulai setelah enam jam ditambah jeda kurang dari 15 menit. Berikutnya jarak jadwal tepat enam jam. Ketika penjadwal tertinggal, slot yang terlewat digabung menjadi satu. Pekerja mempertahankan kunci PostgreSQL selama pemeriksaan dan menyimpan hasil dalam satu transaksi.
+
+Tautan halaman yang belum selesai disimpan untuk pemeriksaan manual. Setelah proses terputus, pekerja mengulang dari URL masukan. Pengambilan ulang masih memeriksa detail yang sama. Penyimpanan tidak membuat versi tambahan untuk isi identik. Inventaris portal riil belum diverifikasi dengan pekerja ini.

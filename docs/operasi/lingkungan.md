@@ -2,9 +2,9 @@
 
 [Indeks](../README.md) · [Stack](../teknis/stack.md) · [Keamanan](keamanan.md) · [Kapasitas](kapasitas-dan-biaya.md)
 
-**Disepakati** — Pengembangan lokal menggunakan pendekatan hibrida. Produksi menggunakan Docker Compose pada VPS Ubuntu tanpa panel, dengan 2 inti CPU dan RAM 4 GB. PostgreSQL, API dan antarmuka lokal tersedia pada tahap 1. Penjadwal, pekerja, Compose lengkap dan VPS masih direncanakan.
+**Disepakati** — Pengembangan lokal menggunakan pendekatan hibrida. Produksi menggunakan Docker Compose pada VPS Ubuntu tanpa panel, dengan 2 inti CPU dan RAM 4 GB. PostgreSQL, API, antarmuka, penjadwal dan pekerja tersedia secara lokal. Compose lengkap dan VPS masih direncanakan.
 
-## Tahap 1 · Menjalankan tanpa Make
+## Menjalankan tanpa Make
 
 Versi yang diuji di Linux adalah Python 3.13.15, uv 0.11.21, Node.js 24.21.0, pnpm 11.27.0, Docker 29.8.1, Compose 5.4.0, PostgreSQL 17.11 dan GNU Make 4.4.1. Gunakan Bash dengan dukungan `wait -n`. Pengujian browser memakai Chrome 154. Gunakan [versi Python](../../backend/.python-version) dan [versi Node](../../frontend/.node-version) yang tercatat di repositori. Penyiapan pertama memerlukan akses ke paket dan image yang belum tersedia lokal.
 
@@ -31,6 +31,13 @@ pnpm dev
 Akses [web](http://127.0.0.1:5173/) dan [OpenAPI lokal](http://127.0.0.1:8000/openapi.json). Jika port terpakai, gunakan `make dev API_PORT=8100 WEB_PORT=5174`. Untuk cara manual, sesuaikan `--port` Uvicorn dan jalankan `API_TARGET=http://127.0.0.1:8100 pnpm dev --port 5174`. Port PostgreSQL pengembangan adalah 55432 di loopback. Nama pengguna dan kata sandi lokal contoh hanya dipakai untuk data pengembangan. Jangan gunakan konfigurasi ini di VPS.
 
 ### Pemeriksaan dan pembersihan
+
+Untuk menjalankan demo lokal, gunakan `cd backend && uv run --locked --env-file ../.env.example python -m app.demo`. Untuk pemeriksaan langsung, jalankan dua proses berikut dari akar proyek di terminal terpisah. Gunakan berkas lingkungan yang sama dengan API. Proses pekerja mengakses portal eksternal dalam antrean. Chrome atau Chromium membutuhkan dukungan sandbox di lingkungan pekerja.
+
+```sh
+cd backend && uv run --locked --env-file ../.env.example python -m app.scheduler
+cd backend && uv run --locked --env-file ../.env.example python -m app.worker
+```
 
 Perintah berikut setara dengan pemeriksaan di [Makefile](../../Makefile). Pastikan browser tersedia sebelum perintah terakhir. Bila diperlukan, tetapkan `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` ke jalur browser. Tanpa variabel ini, pengujian mencari `google-chrome` di PATH lalu Chromium bawaan Playwright.
 

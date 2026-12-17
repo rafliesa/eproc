@@ -2,7 +2,7 @@
 
 [Panduan agen](README.md) · [Kepemilikan](ownership.md) · [Papan tugas](task-board.md) · [Arsitektur](../teknis/arsitektur.md)
 
-**Tahap 1 dan 2 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat tiga operasi sumber, dua operasi tender dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
+**Tahap 1 sampai 3 tersedia secara lokal.** [OpenAPI](../../backend/openapi.json) memuat tiga operasi sumber, dua operasi tender dan contoh respons. [Pengujian API](../../backend/tests/test_sources.py) membandingkan skema yang dihasilkan FastAPI dengan berkas tersebut. Kontrak untuk tahap selanjutnya masih berupa rancangan.
 
 ## Tahap 1 · Sumber
 
@@ -22,7 +22,7 @@ Contoh daftar berisi satu sumber sintetis. `id` berupa string yang tidak perlu d
 }
 ```
 
-Daftar kosong menghasilkan `{"items":[]}`. Contoh penambahan yang mengembalikan sumber yang sama dengan HTTP 200 adalah `{"url":"https://example.org/pengadaan?tahun=2026#/daftar"}`. Kirim URL lengkap di badan JSON agar fragmen sampai ke API. Terapkan [aturan normalisasi](../sumber/pengambilan.md) yang sama pada kedua jalur. Tahap ini hanya menyimpan sumber dengan label “Belum diperiksa”. Pengambilan dari URL tambahan dimulai pada tahap 3.
+Daftar kosong menghasilkan `{"items":[]}`. Contoh penambahan yang mengembalikan sumber yang sama dengan HTTP 200 adalah `{"url":"https://example.org/pengadaan?tahun=2026#/daftar"}`. Kirim URL lengkap di badan JSON agar fragmen sampai ke API. Terapkan [aturan normalisasi](../sumber/pengambilan.md) yang sama pada kedua jalur. Sejak tahap 3 setiap item GET juga memiliki objek `coverage`. Contoh di atas menunjukkan kolom dasar yang juga dikembalikan oleh POST.
 
 Contoh impor pertama ke basis data kosong dengan sumber valid dan satu kesalahan baris.
 
@@ -49,6 +49,10 @@ URL manual yang tidak valid menghasilkan HTTP 422 dengan bentuk galat yang sama 
 - `GET /api/tenders` menerima `q` untuk judul, kode atau instansi, serta `status`, `source_id`, `organizer`, `location`, `min_hps`, `max_hps`, `sort`, `page` dan `page_size`. Urutan yang didukung adalah `deadline`, `newest`, `hps_desc` dan `title`. Hasil memuat `items`, `total`, nomor dan ukuran halaman, serta `sources` dengan hasil pemeriksaan terakhir. Ukuran bawaan 10, maksimum 100.
 - `GET /api/tenders/{id}` mengembalikan paket terbaru, jumlah pengamatan paket dan versi dari terbaru ke terlama. ID yang tidak ditemukan menghasilkan HTTP 404. Parameter tidak valid menghasilkan 422.
 - [Pembaca tabel](../../backend/app/scraping/table.py) mengembalikan [CheckResult](../../backend/app/modules/tender_types.py). [Penyimpanan](../../backend/app/modules/tenders.py) mencatat hasil per sumber dan waktu berzona. `checked_at` menunjukkan upaya terakhir pada sumber, sedangkan `observed_at` menunjukkan pengamatan terakhir atas paket. Status daftar dan detail tetap terpisah. Tanggal yang tidak menyertakan jam disajikan sebagai tanggal saja.
+
+## Tahap 3 · Cakupan
+
+Di `GET /api/sources`, `coverage.status` menunjukkan `queued`, `running`, `complete`, `partial`, `failed`, `access_required` atau `unscheduled`. Periksa `checked_at`, `last_success_at`, `next_check_at`, `pages`, `package_count`, `reason`, `list_url` dan `resume_url`. Status antrean dan proses tetap membawa data pemeriksaan sebelumnya. Sumber khusus demo belum memiliki jadwal sampai didaftarkan kembali. Paket dapat memuat `links` dengan jenis `schedule`, `kak` atau `attachment`, judul, URL dan teks yang berhasil dibaca.
 
 ## Kontrak tahap lanjutan
 

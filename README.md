@@ -2,7 +2,7 @@
 
 Pemantau peluang pengadaan untuk satu pengguna internal PT Kharisma Cipta Kreasi. Tujuannya agar pengguna bisa menemukan tender yang sesuai, memeriksa batas pendaftaran, lalu membuka pengumuman resmi dari satu tempat.
 
-**Tahap 2 · Tender publik** — Impor sumber dari Excel atau tambahkan URL, lalu coba pencarian, filter, detail, jadwal dan riwayat perubahan dengan sampel lokal. Pengambilan dari jaringan, autentikasi, AI dan deployment belum aktif.
+**Tahap 3 · Pemeriksaan berkala** — Impor sumber dari Excel atau tambahkan URL. Aplikasi menyimpan pekerjaan pemeriksaan di PostgreSQL. Daftar, detail dan hasil terakhir tetap tersedia ketika pekerja berhenti. Cakupan portal nyata masih perlu diuji.
 
 ## Menjalankan aplikasi lokal
 
@@ -20,6 +20,12 @@ Buka [aplikasi lokal](http://127.0.0.1:5173/). Pilih **Impor Excel** untuk memba
 Jalankan `make demo` di terminal kedua lalu buka [Semua tender](http://127.0.0.1:5173/tenders). Cari `DEMO-UB-01` untuk melihat perpanjangan pendaftaran atau `DEMO-UPI-01` untuk melihat data yang masih tersedia setelah pemeriksaan gagal. Coba filter lokasi Malang, urutkan menurut judul, lalu buka detail dan kembali dari halaman kedua.
 
 Perintah ini membuat 18 paket simulasi berlabel **Contoh** dari HTML lokal. Tautan contoh menuju beranda pengadaan. Pengulangan mengganti data contoh beserta ID-nya dan mempertahankan sumber serta paket asli. Gunakan hanya di lingkungan pengembangan.
+
+### Menjalankan pemeriksaan berkala
+
+Web lokal dapat berjalan sendiri untuk mencoba demo. Untuk mengambil data dari internet, pastikan semua sumber di basis data boleh diperiksa. Jalankan `make scheduler` dan `make worker` di dua terminal terpisah. Pekerja mengunjungi **semua sumber dalam antrean**, termasuk hasil impor Excel. Hentikan masing-masing dengan Ctrl+C. Gunakan satu penjadwal dan satu pekerja pada perangkat 2 inti dan 4 GB.
+
+Sumber baru langsung masuk antrean. Pemeriksaan berikutnya berjalan tiap enam jam dengan waktu awal tersebar. Klik status di halaman **Sumber** untuk melihat jumlah halaman, paket, pemeriksaan lengkap terakhir dan tautan yang memerlukan perhatian. Daftar sumber diperbarui setiap 30 detik. Lihat [batas pengambilan](docs/sumber/pengambilan.md) sebelum memakai hasil.
 
 ### Konfigurasi dan penghentian
 
