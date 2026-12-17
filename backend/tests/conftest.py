@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, make_url
 from sqlalchemy.schema import CreateSchema, DropSchema
 
-from app.api import session, sources, tenders
+from app.api import access, session, sources, tenders
 from app.main import app
 from app.modules.auth import LoginLimiter
 
@@ -39,7 +39,7 @@ def database(monkeypatch):
             config.attributes["connection"] = connection
             command.upgrade(config, "head")
             command.check(config)
-        for module in (session, sources, tenders):
+        for module in (access, session, sources, tenders):
             monkeypatch.setattr(module, "get_engine", lambda: engine)
         yield engine
     finally:

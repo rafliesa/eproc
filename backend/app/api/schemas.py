@@ -34,11 +34,21 @@ class SourceCoverage(BaseModel):
     reason: str | None
     pages: int
     package_count: int
+    locked_count: int
     list_url: str | None
     resume_url: str | None
 
 
+class SourceAccess(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    status: Literal["connected", "expired", "verification_required"]
+    connected_at: datetime
+    expires_at: datetime
+
+
 class SourceListItem(SourceRead):
+    access: SourceAccess | None
     coverage: SourceCoverage
 
 

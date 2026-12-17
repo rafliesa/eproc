@@ -1,7 +1,7 @@
 ENV_FILE ?= $(or $(wildcard .env),.env.example)
 local_env_file = $(abspath $(ENV_FILE))
 
-.PHONY: password demo worker scheduler setup dev lint test build e2e
+.PHONY: password portal-key demo worker scheduler setup dev lint test build e2e
 
 setup:
 	cd backend && uv sync --locked
@@ -37,3 +37,6 @@ scheduler:
 
 password:
 	cd backend && uv run --locked --env-file "$(local_env_file)" python -m app.set_password
+
+portal-key:
+	@cd backend && uv run --locked python -c "from cryptography.fernet import Fernet; print('PORTAL_SESSION_KEY=' + Fernet.generate_key().decode())"

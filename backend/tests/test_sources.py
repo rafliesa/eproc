@@ -48,7 +48,9 @@ def test_workbook_import_and_resubmission(client, database):
         response = client.post("/api/sources", json={"url": url})
         assert response.status_code == 200
         assert response.json() == {
-            key: value for key, value in by_number[number].items() if key != "coverage"
+            key: value
+            for key, value in by_number[number].items()
+            if key not in {"coverage", "access"}
         }
 
 
@@ -84,6 +86,7 @@ def test_unique_source_under_concurrent_requests_and_long_url(client, database):
     assert first.json()["url"] == url
     [item] = client.get("/api/sources").json()["items"]
     assert item.pop("coverage")["status"] == "queued"
+    assert item.pop("access") is None
     assert item == first.json()
 
     for distinct_url in (

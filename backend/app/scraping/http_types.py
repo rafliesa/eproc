@@ -13,6 +13,7 @@ class Document:
     body: bytes
     content_type: str
     status: int = 200
+    authenticated: bool = False
 
     @property
     def text(self) -> str:

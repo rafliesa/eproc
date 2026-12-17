@@ -71,6 +71,8 @@ def _merge_data(previous: TenderData | None, observed: TenderData) -> TenderData
             link = link.model_copy(update={"text": prior[key].text})
         prior[key] = link
     confirmed["links"] = list(prior.values())
+    # Older private values can survive the merge even after a public observation.
+    confirmed["restricted"] = previous.restricted or observed.restricted
     evidence = {
         key: value
         for key, value in previous.evidence.items()
@@ -94,6 +96,8 @@ def _fingerprint(data: TenderData, url_key: str) -> str:
     else:
         # Keep the fingerprints of existing records without attachments stable.
         substantive.pop("links")
+    if not data.restricted:
+        substantive.pop("restricted")
     substantive["official_url"] = url_key
     return sha256(json.dumps(substantive, sort_keys=True).encode()).hexdigest()
 
@@ -131,6 +135,9 @@ def record_check(
         checked_at=checked_at,
         status=result.status,
         reason=result.reason,
+        locked_count=sum(
+            item.detail_status == "access_required" for item in result.items
+        ),
     )
     session.add(check)
     session.flush()

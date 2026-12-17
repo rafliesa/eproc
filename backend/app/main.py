@@ -3,6 +3,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.access import INVALID_ACCESS
+from app.api.access import router as access_router
 from app.api.errors import ApiError, error_content
 from app.api.session import INVALID_LOGIN
 from app.api.session import router as session_router
@@ -14,6 +16,7 @@ from app.modules.sources import WorkbookReadError
 
 app = FastAPI(title="eProc", version="0.1.0")
 app.include_router(session_router)
+app.include_router(access_router)
 app.include_router(sources_router)
 app.include_router(tenders_router)
 
@@ -32,6 +35,8 @@ async def invalid_request(
     # Fixed responses keep submitted secrets out of validation details.
     if request.url.path == "/api/session":
         return JSONResponse(status_code=422, content=error_content(*INVALID_LOGIN))
+    if request.url.path.endswith("/access"):
+        return JSONResponse(status_code=422, content=error_content(*INVALID_ACCESS))
     return JSONResponse(status_code=422, content=INVALID_URL)
 
 

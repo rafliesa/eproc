@@ -98,10 +98,32 @@ def _normalized(text: str) -> str:
     return text.casefold().rstrip(" :.!")
 
 
+def _verification_required(document: LexborHTMLParser) -> bool:
+    """Detect a one-time code or CAPTCHA page that only the user may complete."""
+    if document.css_first("input[type='password']"):
+        return False
+    return bool(
+        document.css_first(
+            "input[autocomplete='one-time-code'], input[name='otp' i], "
+            "input[name='otp_code' i], input[name='kode_otp' i]"
+        )
+        or (
+            document.css_first(
+                ".g-recaptcha, .h-captcha, .cf-turnstile, iframe[src*='captcha' i]"
+            )
+            and document.css_first("table, article, main p") is None
+        )
+    )
+
+
 def _access_required(document: LexborHTMLParser) -> bool:
-    return bool(document.css_first("form input[type='password']")) or any(
-        _normalized(_text(node)) in ACCESS
-        for node in document.css("title, h1, h2, [role='alert']")
+    return (
+        bool(document.css_first("form input[type='password']"))
+        or _verification_required(document)
+        or any(
+            _normalized(_text(node)) in ACCESS
+            for node in document.css("title, h1, h2, [role='alert']")
+        )
     )
 
 

@@ -147,6 +147,181 @@
         }
       }
     },
+    "/api/sources/{id}/access": {
+      "put": {
+        "tags": [
+          "Akses"
+        ],
+        "summary": "Connect Source",
+        "description": "Store an official portal session. The cookie is never returned.",
+        "operationId": "connect_source_api_sources__id__access_put",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccessInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SourceAccess"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Sumber tidak ditemukan",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "source_not_found",
+                    "message": "Sumber tidak ditemukan."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Portal tanpa HTTPS",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "insecure_portal",
+                    "message": "Akun hanya dapat dihubungkan ke portal HTTPS."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Cookie tidak valid",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "invalid_access",
+                    "message": "Cookie sesi portal tidak valid."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Penyimpanan sesi tidak tersedia",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "vault_unavailable",
+                    "message": "Penyimpanan sesi belum dikonfigurasi. Tetapkan PORTAL_SESSION_KEY."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Akses"
+        ],
+        "summary": "Disconnect Source",
+        "description": "Erase the session. A running check stops using it at its next request.",
+        "operationId": "disconnect_source_api_sources__id__access_delete",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Belum masuk",
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "auth_required",
+                    "message": "Masuk untuk melanjutkan."
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AccessErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/sources/import": {
       "post": {
         "tags": [
@@ -272,7 +447,8 @@
                             "status": "queued",
                             "next_check_at": "2026-12-17T04:00:00Z",
                             "pages": 0,
-                            "package_count": 0
+                            "package_count": 0,
+                            "locked_count": 0
                           }
                         }
                       ]
@@ -638,6 +814,7 @@
                             "source_status": "Daftar · Tahap: Evaluasi",
                             "detail_stage": "Detail · Tahap: Evaluasi penawaran"
                           },
+                          "restricted": false,
                           "id": "7b5da3b3-b236-4310-976a-b385dd590ebf",
                           "source_id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
                           "source_url": "https://example.org/pengadaan",
@@ -678,6 +855,7 @@
                           "evidence": {
                             "source_status": "Daftar · Tahap: Pengumuman"
                           },
+                          "restricted": false,
                           "id": "a98db397-08ab-401c-a858-d63dc1f10923",
                           "source_id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
                           "source_url": "https://example.org/pengadaan",
@@ -812,6 +990,7 @@
                     "source_status": "Daftar · Tahap: Evaluasi",
                     "detail_stage": "Detail · Tahap: Evaluasi penawaran"
                   },
+                  "restricted": false,
                   "id": "7b5da3b3-b236-4310-976a-b385dd590ebf",
                   "source_id": "805f0e84-68c1-4482-8bd4-1e6d182ed72d",
                   "source_url": "https://example.org/pengadaan",
@@ -840,6 +1019,7 @@
                         "source_status": "Daftar · Tahap: Evaluasi",
                         "detail_stage": "Detail · Tahap: Evaluasi penawaran"
                       },
+                      "restricted": false,
                       "id": "f6b29601-bcd6-4d42-a1fe-6fd148421faf",
                       "observed_at": "2026-12-17T04:00:00Z"
                     },
@@ -861,6 +1041,7 @@
                         "source_status": "Daftar · Tahap: Pendaftaran",
                         "detail_stage": "Detail · Tahap: Pendaftaran"
                       },
+                      "restricted": false,
                       "id": "34c855e7-d082-4a6d-8992-54ade9162a54",
                       "observed_at": "2026-12-15T04:00:00Z"
                     }
@@ -969,6 +1150,22 @@
           "error"
         ],
         "title": "AccessErrorResponse"
+      },
+      "AccessInput": {
+        "properties": {
+          "cookie": {
+            "type": "string",
+            "format": "password",
+            "title": "Cookie",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cookie"
+        ],
+        "title": "AccessInput"
       },
       "ErrorDetail": {
         "properties": {
@@ -1132,6 +1329,36 @@
         ],
         "title": "PortalLink"
       },
+      "SourceAccess": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "expired",
+              "verification_required"
+            ],
+            "title": "Status"
+          },
+          "connected_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Connected At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "connected_at",
+          "expires_at"
+        ],
+        "title": "SourceAccess"
+      },
       "SourceCoverage": {
         "properties": {
           "status": {
@@ -1202,6 +1429,10 @@
             "type": "integer",
             "title": "Package Count"
           },
+          "locked_count": {
+            "type": "integer",
+            "title": "Locked Count"
+          },
           "list_url": {
             "anyOf": [
               {
@@ -1234,6 +1465,7 @@
           "reason",
           "pages",
           "package_count",
+          "locked_count",
           "list_url",
           "resume_url"
         ],
@@ -1290,6 +1522,16 @@
             "type": "string",
             "title": "Url"
           },
+          "access": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceAccess"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "coverage": {
             "$ref": "#/components/schemas/SourceCoverage"
           }
@@ -1299,6 +1541,7 @@
           "id",
           "source_number",
           "url",
+          "access",
           "coverage"
         ],
         "title": "SourceListItem"
@@ -1565,6 +1808,11 @@
             },
             "type": "object",
             "title": "Evidence"
+          },
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
           },
           "id": {
             "type": "string",
@@ -1965,6 +2213,11 @@
             "type": "object",
             "title": "Evidence"
           },
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
+          },
           "id": {
             "type": "string",
             "title": "Id"
@@ -2340,6 +2593,11 @@
             },
             "type": "object",
             "title": "Evidence"
+          },
+          "restricted": {
+            "type": "boolean",
+            "title": "Restricted",
+            "default": false
           },
           "id": {
             "type": "string",

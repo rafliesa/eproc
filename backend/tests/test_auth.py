@@ -38,7 +38,7 @@ def test_every_route_except_login_and_logout_rejects_anonymous(anonymous):
             assert response.status_code == 401, (method, path)
             assert response.json()["error"]["code"] == "auth_required"
             checked.add((method, path))
-    assert len(checked) >= 6
+    assert len(checked) >= 8
 
 
 def test_login_cookie_logout_and_reuse(anonymous, database):

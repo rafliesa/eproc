@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.api.schemas import (
     ErrorResponse,
     ImportResult,
+    SourceAccess,
     SourceCoverage,
     SourceInput,
     SourceList,
@@ -16,8 +17,16 @@ from app.api.schemas import (
 )
 from app.api.session import AUTH_RESPONSE, require_login
 from app.db import get_engine
-from app.models import Source, SourceSchedule, TenderCheck, TenderObservation
+from app.models import (
+    PortalSession,
+    Source,
+    SourceSchedule,
+    TenderCheck,
+    TenderObservation,
+)
+from app.modules.portal_access import effective_status
 from app.modules.sources import read_workbook, save_source, validate_url
+from app.modules.tenders import utc_now
 
 router = APIRouter(
     prefix="/api/sources",
@@ -39,6 +48,7 @@ QUEUED_COVERAGE = {
     "reason": None,
     "pages": 0,
     "package_count": 0,
+    "locked_count": 0,
     "list_url": None,
     "resume_url": None,
 }
@@ -109,7 +119,13 @@ def import_sources() -> ImportResult:
                     "examples": {
                         "berisi": {
                             "value": {
-                                "items": [{**SOURCE, "coverage": QUEUED_COVERAGE}]
+                                "items": [
+                                    {
+                                        **SOURCE,
+                                        "access": None,
+                                        "coverage": QUEUED_COVERAGE,
+                                    }
+                                ]
                             }
                         },
                         "kosong": {"value": {"items": []}},
@@ -139,15 +155,24 @@ def list_sources() -> SourceList:
         .label("package_count")
     )
     query = (
-        select(Source, SourceSchedule, latest, last_success_at, package_count)
+        select(
+            Source,
+            SourceSchedule,
+            PortalSession,
+            latest,
+            last_success_at,
+            package_count,
+        )
+        .outerjoin(PortalSession, PortalSession.source_id == Source.id)
         .outerjoin(SourceSchedule, SourceSchedule.source_id == Source.id)
         .outerjoin(latest, true())
         .order_by(Source.source_number, Source.id)
     )
+    now = utc_now()
     with Session(get_engine()) as session:
         items = []
         for row in session.execute(query):
-            source, schedule = row[:2]
+            source, schedule, portal_session = row[:3]
             status = row.status or "unscheduled"
             next_check_at = None
             if schedule is not None:
@@ -160,6 +185,13 @@ def list_sources() -> SourceList:
             items.append(
                 SourceListItem(
                     **SourceRead.model_validate(source).model_dump(),
+                    access=SourceAccess(
+                        status=effective_status(portal_session, now),
+                        connected_at=portal_session.connected_at,
+                        expires_at=portal_session.expires_at,
+                    )
+                    if portal_session
+                    else None,
                     coverage=SourceCoverage(
                         status=status,
                         checked_at=row.checked_at,
@@ -168,6 +200,7 @@ def list_sources() -> SourceList:
                         reason=row.reason,
                         pages=row.pages or 0,
                         package_count=row.package_count,
+                        locked_count=row.locked_count or 0,
                         list_url=row.list_url,
                         resume_url=row.resume_url,
                     ),

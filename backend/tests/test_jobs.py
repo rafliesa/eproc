@@ -161,6 +161,7 @@ def test_coverage_counts_real_packages_and_retains_prior_success(client, databas
         "reason": None,
         "pages": 2,
         "package_count": 1,
+        "locked_count": 0,
         "list_url": "https://coverage.example.org/list",
         "resume_url": None,
     }

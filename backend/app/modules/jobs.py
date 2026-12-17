@@ -8,6 +8,7 @@ from sqlalchemy.exc import DataError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.models import Source, SourceSchedule
+from app.modules.portal_access import open_access
 from app.modules.tender_types import CheckResult
 from app.modules.tenders import record_check, utc_now
 
@@ -32,7 +33,7 @@ def enqueue_due(engine: Engine, now: datetime) -> int:
 
 def run_one(
     engine: Engine,
-    check_portal: Callable[[str], CheckResult],
+    check_portal: Callable[..., CheckResult],
     clock: Callable[[], datetime] = utc_now,
 ) -> bool:
     with engine.connect() as connection:
@@ -56,7 +57,7 @@ def run_one(
 def _run_source(
     connection: Connection,
     source_id: str,
-    check_portal: Callable[[str], CheckResult],
+    check_portal: Callable[..., CheckResult],
     clock: Callable[[], datetime],
 ) -> bool:
     lock_key = int.from_bytes(UUID(source_id).bytes[:8], signed=True)
@@ -86,7 +87,8 @@ def _run_source(
             schedule.started_at = started_at
 
         try:
-            result = check_portal(url)
+            access = open_access(connection.engine, source_id, clock)
+            result = check_portal(url, access) if access else check_portal(url)
         except Exception:
             logger.warning("Pemeriksaan sumber %s gagal.", source_id)
             result = CheckResult(

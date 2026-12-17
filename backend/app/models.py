@@ -74,6 +74,29 @@ class AppSession(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class PortalSession(Base):
+    __tablename__ = "portal_sessions"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('connected', 'expired', 'verification_required')",
+            name="ck_portal_sessions_status",
+        ),
+        CheckConstraint(
+            "(status = 'connected') = (secret IS NOT NULL)",
+            name="ck_portal_sessions_secret",
+        ),
+    )
+
+    source_id: Mapped[str] = mapped_column(
+        ForeignKey("sources.id", ondelete="CASCADE"), primary_key=True
+    )
+    id: Mapped[str] = mapped_column(Uuid(as_uuid=False))
+    secret: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(24))
+    connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class Tender(Base):
     __tablename__ = "tenders"
     __table_args__ = (
@@ -113,6 +136,7 @@ class TenderCheck(Base):
     status: Mapped[str] = mapped_column(String(16))
     reason: Mapped[str | None] = mapped_column(Text)
     pages: Mapped[int] = mapped_column(server_default="0")
+    locked_count: Mapped[int] = mapped_column(server_default="0")
     list_url: Mapped[str | None] = mapped_column(Text)
     resume_url: Mapped[str | None] = mapped_column(Text)
 

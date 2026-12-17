@@ -491,6 +491,14 @@ class _Discovery:
             )
         return complete
 
+    def _used_session(self, listing: Document, item: TenderData) -> bool:
+        targets = [item.official_url, *(link.url for link in item.links)]
+        documents = [self.cache.get((_key(target), False)) for target in targets]
+        return any(
+            document is not None and document.authenticated
+            for document in [listing, *documents]
+        )
+
     def run(self, source: str) -> CheckResult:
         try:
             page = self._list(source)
@@ -527,6 +535,7 @@ class _Discovery:
                         "official_url", ""
                     ).startswith("Artikel ·"):
                         incomplete |= not self._links(item)
+                    item.restricted = self._used_session(page.document, item)
                     items.append(item)
                     seen_items.add(identity)
             if incomplete and reason is None:

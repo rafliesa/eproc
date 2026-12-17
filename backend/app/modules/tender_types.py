@@ -75,6 +75,8 @@ class TenderData(BaseModel):
     offer_end: PortalDate | None = None
     published_at: PortalDate | None = None
     evidence: dict[str, str] = Field(default_factory=dict)
+    # Some value came from behind a vendor login, so it must stay local by default.
+    restricted: bool = False
 
     @field_validator("official_url")
     @classmethod

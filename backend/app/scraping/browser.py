@@ -30,6 +30,7 @@ def render_page(url: str, fetch: Callable[[str], Document]) -> Document:
 
     deadline = monotonic() + 25
     remaining = MAX_RESOURCES
+    authenticated = source.authenticated
     main_url = urldefrag(source.url).url
     executable = (
         os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")
@@ -60,7 +61,7 @@ def render_page(url: str, fetch: Callable[[str], Document]) -> Document:
             loaded = False
 
             def deliver(route: Route) -> None:
-                nonlocal remaining, loaded
+                nonlocal remaining, loaded, authenticated
                 request = route.request
                 remaining -= 1
                 if remaining < 0 or request.method != "GET" or monotonic() >= deadline:
@@ -81,6 +82,7 @@ def render_page(url: str, fetch: Callable[[str], Document]) -> Document:
                         return route.abort()
                     if doc.status != 200:
                         return route.abort()
+                    authenticated |= doc.authenticated
                 else:
                     return route.abort()
                 route.fulfill(
@@ -110,7 +112,9 @@ def render_page(url: str, fetch: Callable[[str], Document]) -> Document:
                 html = page.content().encode()
                 if len(html) > MAX_HTML:
                     raise FetchError("render_too_large")
-                return Document(source.url, html, "text/html")
+                return Document(
+                    source.url, html, "text/html", authenticated=authenticated
+                )
             finally:
                 context.close()
                 browser.close()
