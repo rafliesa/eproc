@@ -44,6 +44,8 @@ MAX_SECONDS = 150
 MAX_BYTES = 5 * 1024 * 1024
 MAX_LINKS = 8
 MAX_ARTICLES = 40
+# Details accumulate over several checks, so list more cards than one check can open.
+MAX_CARDS = 980
 MAX_PDF_PAGES = 15
 MAX_TEXT = 12_000
 OCR_DATA = Path.home() / ".local/share/eproc/tessdata"
@@ -746,16 +748,7 @@ class _Discovery:
             )
             return _Page(document, page, result), routes
         if result.status == "failed":
-            limit = (
-                980
-                if document.url
-                in {
-                    "https://eproc.ui.ac.id/main/index/tender",
-                    "https://eproc.lamongenergi.co.id/",
-                }
-                else MAX_ARTICLES
-            )
-            cards = list(islice(_article_items(page, document.url), limit + 1))
+            cards = list(islice(_article_items(page, document.url), MAX_CARDS + 1))
             if not cards and follow_routes:
                 routes = list(
                     islice(
@@ -763,7 +756,7 @@ class _Discovery:
                     )
                 )
             if not routes:
-                article_items = self._articles(cards[:limit])
+                article_items = self._articles(cards[:MAX_CARDS])
                 if document.url == "https://eproc.ui.ac.id/main/index/tender":
                     metadata = _ui_cards(page, document.url)
                     for item in article_items:
@@ -807,7 +800,7 @@ class _Discovery:
                         and len(page.css(".notice-table[data-noticeid]")) >= 15
                     )
                     complete = (
-                        len(cards) <= limit
+                        len(cards) <= MAX_CARDS
                         and not full_batch
                         and all(
                             item.detail_status == "available" for item in article_items

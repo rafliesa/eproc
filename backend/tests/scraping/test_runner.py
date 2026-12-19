@@ -526,6 +526,22 @@ def test_blank_page_is_requested_once_more(monkeypatch):
     assert calls == [LIST, LIST]
 
 
+def test_article_list_is_not_cut_at_forty():
+    home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+    html = "".join(
+        f'<a href="{home}/paket-{n}">Pengadaan perangkat kantor {n}</a>'
+        for n in range(60)
+    )
+
+    def fetch(url):
+        if url == home:
+            return Document(url, html.encode(), "text/html")
+        raise FetchError("fetch_timeout")
+
+    result = runner.discover(home, fetch)
+    assert len(result.items) == 60 and result.status == "partial"
+
+
 def test_bank_jatim_public_archive_after_empty_front_page(monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
