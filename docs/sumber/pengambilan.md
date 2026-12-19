@@ -47,7 +47,11 @@ Pada tabel UM, UNJ, dan UNP dengan lebih dari 80 baris, pekerja mendahulukan lim
 
 Untuk KAI, pekerja membaca hingga lima halaman dari daftar pengadaan daring, masing-masing maksimal 100 baris. Nomor pengadaan membedakan paket dengan judul yang sama. Jika daftar tidak terbaca, pekerja mencoba halaman JavaScript. Untuk Bank Jatim, pekerja dapat memakai arsip resmi tahun berjalan jika daftar utama gagal dibaca tanpa sesi pengguna. Pemeriksaan arsip selalu berstatus `partial`.
 
-MRT Jakarta menggunakan formulir publik dengan batas lima halaman berisi 36 kartu per halaman. Pekerja membuang parameter sesi dari tautan detail. Untuk Bank NTB Syariah, pekerja membaca hingga lima halaman berisi 50 artikel per halaman dan menyimpan tautan PDF yang tersedia. Pelindo menggunakan permintaan daftar tahun berjalan dari browser dengan batas 50 baris. Ketiga sumber tetap parsial selama detail atau arsip belum terverifikasi.
+MRT Jakarta menggunakan formulir publik berisi 36 kartu per halaman. Pekerja mengikuti jumlah halaman yang dilaporkan portal hingga 40 halaman, atau lima halaman jika jumlahnya tidak tersedia. Pekerja mencatat tahap pengadaan dan membuang parameter sesi dari tautan detail. Untuk Bank NTB Syariah, pekerja membaca hingga lima halaman berisi 50 artikel per halaman dan menyimpan tautan PDF yang tersedia.
+
+Pelindo menggunakan permintaan daftar tahun berjalan dari browser. Pekerja mengikuti nomor halaman sesuai jumlah yang dilaporkan server, hingga lima halaman berisi sepuluh baris. Bila sebuah halaman berisi kurang dari sepuluh baris, pekerja tetap memeriksa halaman berikutnya selama jumlah yang dilaporkan belum tercapai. Laporan mencantumkan jumlah kode unik yang terbaca dan total dari server.
+
+KAI menampilkan nomor RKS dan nilai HPS asli dalam deskripsi bila tersedia. Karena data ini tidak menyebut mata uang, pekerja tidak memasukkannya ke kolom HPS rupiah.
 
 Ancol diperiksa berdasarkan jumlah paket dan kelengkapan jadwal dari daftar publik. Untuk kontrak UNAIR tanpa kode, tahun anggaran, pemenang, dan harga kontrak ikut membedakan paket. Waktu KBI tanpa zona waktu disimpan dalam deskripsi.
 
@@ -56,6 +60,8 @@ Ancol diperiksa berdasarkan jumlah paket dan kelengkapan jadwal dari daftar publ
 Untuk mengaktifkan OCR, simpan [model bahasa Indonesia Tesseract](https://github.com/tesseract-ocr/tessdata_fast/blob/main/ind.traineddata) sebagai `~/.local/share/eproc/tessdata/ind.traineddata` pada akun yang menjalankan layanan. Model yang diuji memiliki SHA-256 `69786901da87ab8766c1ea7fbb10b28f2110c14da3f6c8f2735df131fba95d88`. Model tidak disertakan dalam repositori.
 
 PyMuPDF menggunakan model lokal untuk halaman tanpa teks pada tiga halaman pertama PDF serta gambar JPEG pengumuman PHC. Hasil diawali `[OCR]`. Periksa nomor, tanggal, dan jumlah uang pada dokumen asli. Tanpa model, dokumen hasil pindai yang tidak terbaca tetap dilaporkan sebagai parsial.
+
+Untuk PHC, pekerja mengunduh ulang gambar pada setiap pemeriksaan. Jika isi gambar identik, pekerja menggunakan kembali teks OCR yang berhasil dibaca. Memori proses menampung hingga 64 hasil dan dikosongkan ketika layanan dimulai ulang. Pekerja mencoba sekali lagi jika koneksi artikel atau gambar terputus, melewati batas waktu, atau menerima HTTP 502, 503, atau 504 tanpa `Retry-After`.
 
 Pada beberapa tabel JavaScript, pekerja memilih ukuran halaman terbesar hingga 100 baris. Untuk satu tabel DataTables publik dengan tombol lokal, pekerja dapat membaca hingga lima halaman dan berhenti jika halaman berulang. Jika masih ada halaman lanjutan atau detail yang belum terbaca, hasil tetap `partial`. Bila portal hanya menyediakan dialog, tautan sumber mengarah ke daftar tempat judul ditemukan.
 
