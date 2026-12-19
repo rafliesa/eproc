@@ -538,6 +538,40 @@ def test_pln_preserves_non_khs_rows_if_second_list_times_out(monkeypatch):
     assert result.status == "partial" and [item.code for item in result.items] == ["A1"]
 
 
+def test_pln_retains_public_contract_terms_and_publication_day():
+    import json
+
+    from app.scraping import feeds
+
+    row = dict(
+        noPengadaan="PLN-1",
+        namaPengadaan="Transformator",
+        tglPublish="18/12/2026 14:30",
+        jenisKontrak="Lumpsum",
+        kualifikasiPenyedia="Kecil",
+        evaluasiPenawaran="Sistem gugur",
+    )
+
+    def load(method, url, *args):
+        rows = [] if "alldatakhs" in url else [row]
+        return Document(
+            url,
+            json.dumps(
+                {
+                    "recordsFiltered": len(rows),
+                    "data": {"pengumumanPengadaanList": rows},
+                }
+            ).encode(),
+            "application/json",
+        )
+
+    result = feeds.public_listing(feeds.PLN, load)
+    item = result.items[0]
+    assert str(item.published_at) == "2026-12-18" and item.requirements == "Kecil"
+    assert "Lumpsum" in item.description and "Sistem gugur" in item.description
+    assert "14:30" in item.description and item.registration_end is None
+
+
 def test_pengadaan_large_page_and_verified_detail():
     from app.scraping import feeds
 

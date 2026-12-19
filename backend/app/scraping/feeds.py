@@ -629,6 +629,7 @@ def public_listing(home: str, resource: Callable) -> CheckResult | None:
                     "category": "kategoriPengadaan",
                     "organizer": "namaWilayah",
                     "source_status": "tahapPengadaan",
+                    "requirements": "kualifikasiPenyedia",
                 }
                 if home == PLN
                 else {
@@ -649,6 +650,28 @@ def public_listing(home: str, resource: Callable) -> CheckResult | None:
                     for name, key in mapping.items()
                     if isinstance(row.get(key), str)
                 }
+                if home == PLN:
+                    terms = []
+                    for key, label in [
+                        ("tglPublish", "Publikasi"),
+                        ("jenisPengadaan", "Jenis pengadaan"),
+                        ("jenisKontrak", "Kontrak"),
+                        ("penyampaianDok", "Penyampaian dokumen"),
+                        ("evaluasiPenawaran", "Evaluasi"),
+                        ("keterangan", "Keterangan"),
+                    ]:
+                        value = row.get(key)
+                        if isinstance(value, str) and value.strip() not in {"", "-"}:
+                            terms.append(f"{label}: {value.strip()}")
+                    if terms:
+                        fields["description"] = ("Pengumuman", "\n".join(terms)[:12000])
+                    try:
+                        day = datetime.strptime(
+                            row.get("tglPublish", ""), "%d/%m/%Y %H:%M"
+                        ).date()
+                        fields["published_at"] = ("tglPublish", day.isoformat())
+                    except (TypeError, ValueError):
+                        pass
                 evidence = {"official_url": f"Daftar · {home}"}
                 values, _ = _values(fields, "Daftar", evidence)
                 if not values.get("title") or not values.get("code"):
