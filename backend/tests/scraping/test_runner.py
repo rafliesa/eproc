@@ -542,6 +542,25 @@ def test_article_list_is_not_cut_at_forty():
     assert len(result.items) == 60 and result.status == "partial"
 
 
+def test_iom_details_leave_out_contact_persons():
+    from app.scraping import feeds
+
+    row = """<div class="notice-table" data-noticeid="11"><div class="tableCell resultTitle">
+    <a href="/Public/Notice/11"><span class="ungm-title">Medical supplies</span></a></div>
+    <div class="tableCell deadline">04-Nov-2026 18:00 (GMT 7.00)</div><div class="tableCell">20-Oct-2026</div>
+    <div class="tableCell resultAgency">IOM</div><div class="tableCell">RFQ</div>
+    <div class="tableCell">1234</div><div class="tableCell">Indonesia</div></div>"""
+    [item] = feeds.iom_rows(Document(feeds.IOM_UNGM, row.encode(), "text/html"), False)
+    detail = """<div class="ungm-list-item"><div class="title">Description</div><div>Medical supplies for Medan</div></div>
+    <div class="ungm-list-item"><div class="title">Contacts</div><div>First name: Budi</div></div>"""
+    feeds.read_iom_details(
+        [item], lambda url: Document(url, detail.encode(), "text/html"), {}
+    )
+    assert item.detail_status == "available"
+    assert "04-Nov-2026 18:00" in item.description
+    assert "for Medan" in item.description and "Budi" not in item.description
+
+
 def test_bank_jatim_public_archive_after_empty_front_page(monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo

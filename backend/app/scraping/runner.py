@@ -245,7 +245,7 @@ class CrawlSession:
         return doc
 
 
-def _iom_alternative() -> CheckResult | None:
+def _iom_alternative(known: Mapping[str, str]) -> CheckResult | None:
     # Use UNGM's own anonymous browser session for both public search tabs.
     session = CrawlSession(feeds.IOM_UNGM)
     items = {}
@@ -294,6 +294,7 @@ def _iom_alternative() -> CheckResult | None:
         session.initial = session.fetch(feeds.IOM_UNGM)
         if session.initial.status == 200 and not _lock(session.initial):
             render_page(feeds.IOM_UNGM, session.fetch, resource)
+            feeds.read_iom_details(list(items.values()), session.fetch, known)
     except FetchError:
         pass
     finally:
@@ -332,7 +333,7 @@ def check_portal(
             and not result.items
             and result.status in {"failed", "access_required"}
         ):
-            result = _iom_alternative() or result
+            result = _iom_alternative(known or {}) or result
         if (
             url == "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
             and access is None

@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 from time import monotonic
@@ -11,7 +11,7 @@ from urllib.parse import quote, urlencode, urljoin
 from app.modules.tender_types import CheckResult, PortalLink, TenderData
 from app.scraping.discovery import EXCLUDE, _pdf_text
 from app.scraping.http_types import Document, FetchError
-from app.scraping.table import _document, _text, _values
+from app.scraping.table import _detail_fields, _document, _text, _values
 
 CARD_PAGERS = {
     "https://eproc.ui.ac.id/main/index/tender": (
@@ -156,6 +156,27 @@ def iom_rows(doc: Document, active: bool) -> list[TenderData]:
             )
         )
     return items
+
+
+def read_iom_details(
+    items: list[TenderData], fetch: Callable, known: Mapping[str, str]
+) -> None:
+    """Add the public description of each notice. Contact persons are left out."""
+    for item in items:
+        if known.get(item.official_url) == "available":
+            item.detail_status = "available"
+            continue
+        try:
+            doc = fetch(item.official_url)
+        except FetchError:
+            continue
+        if doc.status != 200 or doc.authenticated or doc.content_type != "text/html":
+            continue
+        name, text = _detail_fields(_document(doc.text)).get("description", ("", ""))
+        if text:
+            item.description = f"{item.description or ''}\n{text}".strip()[:12000]
+            item.evidence["description"] = f"UNGM · {name}: {text[:180]}"
+            item.detail_status = "available"
 
 
 BI = "https://www.bi.go.id/id/layanan/lelang-jasa-barang/default.aspx"
