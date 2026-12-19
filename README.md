@@ -26,11 +26,17 @@ Perintah ini membuat 18 paket simulasi berlabel **Contoh** dari HTML lokal. Taut
 
 ### Menjalankan pemeriksaan berkala
 
+Setelah setup, jalankan `make autofetch` untuk menyalakan PostgreSQL lokal, menerapkan migrasi, mengimpor URL valid dari Excel dan menjalankan penjadwal beserta pekerja dalam satu proses. URL manual tetap diperiksa. Perubahan Excel dibaca saat proses dimulai ulang. Jalankan `make coverage` untuk melihat hasil tiap portal. Status `failed` atau `access_required` berarti jumlah paket belum diketahui. Pemeriksaan berlanjut pada jadwal berikutnya.
+
+Di Linux dengan systemd, sesuaikan `WorkingDirectory` di `infrastructure/eproc-autofetch.service` dengan lokasi proyek, lalu gunakan `systemctl --user enable --now "$PWD/infrastructure/eproc-autofetch.service"` agar pemantauan dimulai saat masuk ke sesi pengguna. Hentikan dengan `systemctl --user disable --now eproc-autofetch.service`. Pilih satu cara menjalankan pemantauan agar jumlah pekerja tetap sesuai kapasitas mesin.
+
 Web lokal dapat berjalan sendiri untuk mencoba demo. Untuk mengambil data dari internet, pastikan semua sumber di basis data boleh diperiksa. Jalankan `make scheduler` dan `make worker` di dua terminal terpisah. Pekerja mengunjungi **semua sumber dalam antrean**, termasuk hasil impor Excel. Hentikan masing-masing dengan Ctrl+C. Gunakan satu penjadwal dan satu pekerja pada perangkat 2 inti dan 4 GB.
 
 Sumber baru langsung masuk antrean. Pemeriksaan berikutnya berjalan tiap enam jam dengan waktu awal tersebar. Klik status di halaman **Sumber** untuk melihat jumlah halaman, paket, pemeriksaan lengkap terakhir dan tautan yang memerlukan perhatian. Daftar sumber diperbarui setiap 30 detik. Lihat [batas pengambilan](docs/sumber/pengambilan.md) sebelum memakai hasil.
 
 ### Menilai relevansi
+
+Untuk menggunakan DeepSeek hanya saat daftar tender gagal dibaca, isi `AI_PROVIDER=deepseek`, `DEEPSEEK_API_KEY`, `AI_DISCOVERY_ONLY=true` dan batas `AI_MONTHLY_BUDGET_IDR` di `.env`. Mulai ulang layanan setelah mengubah konfigurasi. Batas nol menonaktifkan panggilan berbayar. Dalam mode ini pekerja mengirim cuplikan HTML publik yang sudah disaring dan menguji usulan aturan di portal sebelum menerapkannya. Pekerja tidak mengirim paket untuk penilaian relevansi.
 
 Halaman **Peluang** mengurutkan paket yang masih terbuka menurut kecocokan dengan layanan perusahaan. `make demo` menyertakan penilaian simulasi. Untuk paket asli, isi `AI_PROVIDER` di `.env` lalu mulai ulang web dan pekerja. `simulation` berjalan lokal tanpa biaya. `deepseek` memerlukan kunci API dan anggaran bulanan. Halaman **Pengaturan** menampilkan pemakaian dan sebab antrean tertunda. Baca [cara kerja dan batasnya](docs/teknis/ai.md).
 

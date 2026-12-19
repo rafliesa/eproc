@@ -28,6 +28,19 @@ def add_source(engine, name, *, now=START):
         return source.id
 
 
+def test_automatic_start_imports_workbook_and_keeps_manual_sources(database):
+    from app.autofetch import prepare
+
+    manual = add_source(database, "manual")
+    prepare(database)
+    prepare(database)
+    with Session(database) as session:
+        ids = session.scalars(select(SourceSchedule.source_id)).all()
+        assert len(ids) == 55
+        assert manual in ids
+        assert session.scalar(select(func.count()).select_from(Source)) == 55
+
+
 def test_four_scheduled_checks_over_24h_with_one_failing_portal(database):
     source_ids = [add_source(database, name) for name in ["first", "second", "failure"]]
 

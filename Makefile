@@ -1,5 +1,20 @@
 ENV_FILE ?= $(or $(wildcard .env),.env.example)
+.DEFAULT_GOAL := setup
 local_env_file = $(abspath $(ENV_FILE))
+
+ifneq ($(wildcard /etc/NIXOS),)
+export LD_LIBRARY_PATH := $(dir $(shell gcc -print-file-name=libstdc++.so.6))$(if $(LD_LIBRARY_PATH),:$(LD_LIBRARY_PATH))
+export PLAYWRIGHT_NODEJS_PATH ?= $(shell command -v node)
+endif
+
+.PHONY: autofetch coverage
+autofetch:
+	docker compose --env-file "$(local_env_file)" up -d --wait postgres
+	cd backend && uv run --locked --env-file "$(local_env_file)" alembic upgrade head
+	cd backend && uv run --locked --env-file "$(local_env_file)" python -m app.autofetch
+
+coverage:
+	cd backend && uv run --locked --env-file "$(local_env_file)" python -m app.status --sources
 
 .PHONY: acceptance password portal-key demo worker scheduler setup dev lint test build e2e
 
