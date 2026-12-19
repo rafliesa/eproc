@@ -242,6 +242,114 @@ def expand_bi(doc: Document, resource: Callable) -> Document:
     )
 
 
+CIVD = "https://civd.skkmigas.go.id/index.jwebs"
+CIVD_SEARCH = "https://civd.skkmigas.go.id/ajax/search/tnd.jwebs"
+
+
+def _civd_item(card) -> TenderData | None:
+    heading = card.css_first(".card-title")
+    subtitle = card.css_first(".card-subtitle")
+    if heading is None or subtitle is None or not _text(heading):
+        return None
+    labels = {}
+    for node in card.css(".tipe span"):
+        label, _, value = _text(node).partition(":")
+        labels[label.strip().casefold()] = value.strip()
+    fields = {}
+    if (organizer := subtitle.css_first("strong")) and _text(organizer):
+        fields["organizer"] = ("Oleh", _text(organizer))
+    if category := labels.get("jenis pengadaan"):
+        fields["category"] = ("Jenis Pengadaan", category)
+    business = [
+        f"Golongan usaha {labels['golongan usaha']}."
+        if labels.get("golongan usaha")
+        else "",
+        labels.get("bidang usaha", ""),
+    ]
+    if requirement := " ".join(filter(None, business)):
+        fields["requirements"] = ("Golongan dan bidang usaha", requirement)
+    text = card.css_first(".card-text")
+    files = [
+        node.attributes["data-name"]
+        for node in card.css("a[data-name]")
+        if node.attributes["data-name"]
+    ]
+    # The portal gives the last day of publication, not a registration deadline.
+    parts = [_text(subtitle), _text(text) if text else ""]
+    if files:
+        parts.append("Lampiran: " + "; ".join(files))
+    fields["description"] = ("Pengumuman", "\n".join(filter(None, parts))[:12000])
+    evidence = {"official_url": f"Daftar · {CIVD}", "title": _text(heading)}
+    values, _ = _values(fields, "Daftar", evidence)
+    return TenderData(
+        **values,
+        title=_text(heading),
+        source_status="",
+        official_url=CIVD,
+        detail_status="available",
+        evidence=evidence,
+    )
+
+
+def civd_announcements(resource: Callable) -> CheckResult | None:
+    """Read both announcement tabs through the search used by the visitor page."""
+    items = {}
+    pages = 0
+    whole = True
+    for kind in (1, 3):
+        url, method = CIVD_SEARCH, "POST"
+        body = urlencode({"type": kind, "keyword": ""}).encode()
+        total, count = None, 0
+        for _ in range(30):
+            headers = {"X-Requested-With": "XMLHttpRequest"}
+            if body:
+                headers["Content-Type"] = (
+                    "application/x-www-form-urlencoded; charset=UTF-8"
+                )
+            try:
+                doc = resource(method, url, body, headers)
+            except FetchError:
+                whole = False
+                break
+            if (
+                doc.status != 200
+                or doc.authenticated
+                or doc.content_type != "text/html"
+            ):
+                whole = False
+                break
+            page = _document(doc.text)
+            pages += 1
+            for card in page.css(".card-body"):
+                if item := _civd_item(card):
+                    count += 1
+                    items[item.title.casefold(), item.organizer, item.description] = (
+                        item
+                    )
+            banner = re.search(r"(\d{1,5}) items was found", doc.text)
+            if banner and total is None:
+                total = int(banner[1])
+            following = page.css_first('a[title="Next"][href]')
+            target = following.attributes["href"] if following else ""
+            if not re.fullmatch(
+                re.escape(CIVD_SEARCH) + rf"\?type={kind}&keyword=&d-\d+-p=\d+", target
+            ):
+                break
+            url, method, body = target, "GET", None
+        whole &= total is None or count == total
+    if not items:
+        return None
+    return CheckResult(
+        status="partial",
+        items=list(items.values()),
+        pages=pages,
+        list_url=CIVD,
+        reason="Seluruh pengumuman terbaca. Isi lampiran belum dibaca."
+        if whole
+        else "Sebagian halaman pengumuman atau lampiran belum terbaca.",
+    )
+
+
 KAI = "https://rapid.kai.id/kai/portal.promise#lelangTable"
 MRT = "https://eproc.jakartamrt.co.id/announcement"
 NTB = "https://www.bankntbsyariah.co.id/posts?slug=lelang-pengadaan&page=Lelang%20Pengadaan"

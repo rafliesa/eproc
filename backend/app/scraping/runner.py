@@ -414,6 +414,10 @@ def _check(
             return result
         if session.initial.url == feeds.BI:
             session.initial = feeds.expand_bi(session.initial, session.resource)
+        if urldefrag(session.initial.url).url == feeds.CIVD and (
+            result := feeds.civd_announcements(session.resource)
+        ):
+            return result
         if session.initial.url == feeds.MRT and (
             result := feeds.mrt_announcements(session.initial, session.resource)
         ):

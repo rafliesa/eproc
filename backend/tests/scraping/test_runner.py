@@ -149,6 +149,46 @@ def test_bi_keeps_a_partial_list_when_a_later_page_fails():
     assert len(result.items) == 100 and result.status == "partial"
 
 
+def test_civd_reads_every_public_page_and_does_not_guess_a_deadline():
+    from app.scraping import feeds
+
+    def card(n):
+        return f"""<div class="card-body"><h5 class="card-title">CS{n} : Jasa Katering</h5>
+        <small class="card-subtitle"><span>Undangan Prakualifikasi</span> Tayang hingga 22 Des 2026, Oleh <strong><i>PT MEDCO</i></strong></small>
+        <p class="card-text">Jasa katering {n}<p class="tipe"><span><b>Golongan Usaha</b>: Besar</span>
+        <span><b>Jenis Pengadaan </b>: Jasa</span><span class="field"><b>Bidang Usaha </b>: KATERING (KBLI 2025);</span></p>
+        <a class="download-btn" data-name="Undangan {n}.pdf" data-file-id="x">Attachment</a></p></div>"""
+
+    calls = []
+
+    def resource(method, url, body, headers):
+        calls.append((method, url, body))
+        if method == "POST" and b"type=3" in body:
+            return Document(url, card(99).encode(), "text/html")
+        second = "d-1789-p=2" in url
+        pager = (
+            '<div class="pagebanner">8 items was found, displays 1 to 6 data.</div>'
+            '<a title="Next" href="https://civd.skkmigas.go.id/ajax/search/tnd.jwebs?type=1&amp;keyword=&amp;d-1789-p=2">2</a>'
+        )
+        rows = range(7, 9) if second else range(1, 7)
+        html = "".join(map(card, rows)) + ("" if second else pager)
+        return Document(url, html.encode(), "text/html")
+
+    result = feeds.civd_announcements(resource)
+    assert [item.title for item in result.items][:2] == [
+        "CS1 : Jasa Katering",
+        "CS2 : Jasa Katering",
+    ]
+    assert len(result.items) == 9 and result.pages == 3
+    item = result.items[0]
+    assert (item.organizer, item.category) == ("PT MEDCO", "Jasa")
+    assert item.requirements == "Golongan usaha Besar. KATERING (KBLI 2025);"
+    assert "Tayang hingga 22 Des 2026" in item.description
+    assert "Undangan 1.pdf" in item.description
+    assert item.registration_end is None
+    assert result.status == "partial" and "lampiran" in result.reason.casefold()
+
+
 def test_ut_rejected_api_prevents_false_empty(monkeypatch):
     class Public:
         def check_resource(self, method, url):
