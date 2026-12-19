@@ -59,6 +59,35 @@ def check(
         ).id
 
 
+def test_contracts_with_same_title_and_unit_remain_distinct(client, database):
+    from sqlalchemy import select
+
+    from app.models import TenderObservation
+
+    url = "https://apis.unair.ac.id/det-pengadaan"
+    sid = client.post("/api/sources", json={"url": url}).json()["id"]
+    items = [
+        package(code=None, official_url=url, evidence={"contract": f"2026 / {amount}"})
+        for amount in [1000, 2000]
+    ]
+    ids = [
+        check(database, sid, *items),
+        check(database, sid, *reversed(items), minutes=1),
+    ]
+    with Session(database) as session:
+        first, second = [
+            set(
+                session.scalars(
+                    select(TenderObservation.tender_id).where(
+                        TenderObservation.check_id == cid
+                    )
+                )
+            )
+            for cid in ids
+        ]
+        assert first == second and len(first) == 2
+
+
 def test_search_filters_order_and_unknown_values(client, database, frozen_clock):
     left = source(client, "a")
     right = source(client, "b")

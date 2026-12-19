@@ -201,6 +201,11 @@ def record_check(
                     " ".join(item.title.casefold().split()),
                     (item.organizer or "").strip().casefold(),
                     item.published_at.isoformat() if item.published_at else None,
+                    *(
+                        [item.evidence["contract"]]
+                        if item.evidence.get("contract")
+                        else []
+                    ),
                 ]
             )
         code = item.code.strip() if item.code else None
@@ -315,6 +320,8 @@ def registration_state(
         "lelang selesai",
         "pekerjaan selesai",
         "closed",
+        "close",
+        "tender gagal",
         "completed",
     )
     completed = completed or any(
@@ -326,6 +333,7 @@ def registration_state(
             "evaluasi",
             "penetapan pemenang",
             "pengumuman pemenang",
+            "pengumuman tender gagal",
             "masa sanggah",
         )
     )
