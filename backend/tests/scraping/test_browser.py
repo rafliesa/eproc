@@ -36,6 +36,15 @@ def test_datatables_appends_distinct_pages_and_stops_at_disabled_next():
     assert doc.text.count("<td>Pengadaan B</td>") == 2
 
 
+def test_datatables_reads_past_the_fifth_page():
+    html = b"""<table id="lots" class="dataTable"><tbody><tr><td>Paket 1</td></tr></tbody></table>
+        <div class="dt-paging"><button id="lots_next" class="dt-paging-button next">Next</button></div>
+        <script>let n=1;lots_next.onclick=()=>{n++;document.querySelector('td').textContent='Paket '+n;
+        if(n===8)lots_next.classList.add('disabled')}</script>"""
+    doc = render_page(URL, lambda url: Document(url, html, "text/html"))
+    assert all(f"<td>Paket {n}</td>" in doc.text for n in range(1, 9))
+
+
 def test_dynamic_table_uses_only_injected_get_requests():
     if not (
         os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")

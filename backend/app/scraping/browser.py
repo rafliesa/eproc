@@ -20,6 +20,7 @@ POLICY = (
 MAX_RESOURCES = 120
 MAX_HTML = 4 * 1024 * 1024
 MAX_POST = 64 * 1024
+MAX_TABLE_PAGES = 10
 RENDER_SECONDS = 60
 QUIET_SECONDS = 0.8
 READY = "table tr td, article a[href], form input[type=password]"
@@ -59,7 +60,7 @@ PAGER = """() => {
 def _paged_html(page: Page, deadline: float) -> str:
     previous = []
     size = 0
-    for _ in range(4):
+    for _ in range(MAX_TABLE_PAGES - 1):
         if monotonic() + 3 >= deadline:
             break
         snapshot = page.evaluate(f"""() => {{
