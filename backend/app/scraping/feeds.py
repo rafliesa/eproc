@@ -1090,7 +1090,7 @@ def announcements(home: str, fetch: Callable[[str], Document]) -> CheckResult | 
     mapping = AIRPORT_FIELDS if home == AIRPORTS else TENDER_FIELDS
     items = {}
     details = {}
-    deadline = monotonic() + 90
+    deadline = monotonic() + 140
     pages = 0
     for number in range(1, 6):
         try:
@@ -1158,7 +1158,7 @@ def announcements(home: str, fetch: Callable[[str], Document]) -> CheckResult | 
         if not rows or last == number:
             break
     if items:
-        for key, item in list(items.items())[:30]:
+        for key, item in list(items.items())[:200]:
             if monotonic() >= deadline:
                 break
             try:
