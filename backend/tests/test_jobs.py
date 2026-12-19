@@ -72,6 +72,53 @@ def test_four_scheduled_checks_over_24h_with_one_failing_portal(database):
             assert {check.status for check in checks} == {expected}
 
 
+def test_bank_jatim_scheduled_check_uses_the_stored_public_pdf(database, monkeypatch):
+    from app.models import TenderVersion
+    from app.modules.tender_links import BANK_JATIM, BANK_JATIM_FILES
+    from app.scraping import discovery, runner
+    from app.scraping.http_types import Document
+
+    article = BANK_JATIM + "/pengadaan-lift"
+    pdf = BANK_JATIM_FILES + "lift.pdf"
+    item = TenderData(
+        title="Pengadaan Lift Bank Jatim",
+        official_url=article,
+        source_status="",
+        detail_status="unavailable",
+        links=[{"kind": "attachment", "title": "Pengumuman", "url": pdf}],
+    )
+    with Session(database) as session, session.begin():
+        source, _ = save_source(session, validate_url(BANK_JATIM), now=START)
+        record_check(
+            session,
+            source.id,
+            CheckResult(status="partial", items=[item]),
+            START - CHECK_INTERVAL,
+        )
+
+    def fetch(url):
+        if url == pdf:
+            return Document(url, b"%PDF-test", "application/pdf")
+        body = (
+            f'<a href="{article}">{item.title}</a>'.encode()
+            if url == BANK_JATIM
+            else b""
+        )
+        return Document(url, body, "text/html")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(
+        discovery, "_pdf_text", lambda *_: ("Uraian pengadaan lift", True)
+    )
+    assert run_one(database, runner.check_portal, lambda: START)
+    with Session(database) as session:
+        latest = session.scalar(
+            select(TenderVersion.payload).order_by(TenderVersion.observed_at.desc())
+        )
+        assert latest["detail_status"] == "available"
+        assert latest["links"][0]["text"] == "Uraian pengadaan lift"
+
+
 def test_workers_do_not_overlap_and_keep_other_sources_available(client, database):
     first = add_source(database, "first")
     second = add_source(database, "second", now=START + timedelta(seconds=1))

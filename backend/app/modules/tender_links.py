@@ -2,8 +2,16 @@
 
 import json
 import re
+from urllib.parse import urlsplit
 
 BANK_JATIM = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+BANK_JATIM_FILES = "https://www.bankjatim.co.id/files/pengumuman/"
+
+
+def is_bank_jatim_pdf(url: str) -> bool:
+    return url.startswith(BANK_JATIM_FILES) and urlsplit(url).path.lower().endswith(
+        ".pdf"
+    )
 
 
 def bank_jatim_download_caption(url: str, description: str | None) -> bool:

@@ -10,8 +10,9 @@ from sqlalchemy.orm import Session
 from app.models import Source, SourceSchedule
 from app.modules.portal_access import open_access
 from app.modules.source_rules import load_rules, settle_rules
+from app.modules.tender_links import BANK_JATIM
 from app.modules.tender_types import CheckResult
-from app.modules.tenders import record_check, stored_details, utc_now
+from app.modules.tenders import record_check, stored_bank_pdfs, stored_details, utc_now
 
 CHECK_INTERVAL = timedelta(hours=6)
 logger = logging.getLogger(__name__)
@@ -87,6 +88,9 @@ def _run_source(
             url = source.url
             rules = load_rules(session, source_id)
             known = stored_details(session, source_id, started_at)
+            bank_pdfs = (
+                stored_bank_pdfs(session, source_id) if url == BANK_JATIM else {}
+            )
             schedule.started_at = started_at
 
         try:
@@ -103,6 +107,8 @@ def _run_source(
                 options["rules"] = rules
             if known:
                 options["known"] = known
+            if bank_pdfs and "access" not in options:
+                options["bank_pdfs"] = bank_pdfs
             result = check_portal(url, **options)
         except Exception:
             logger.warning("Pemeriksaan sumber %s gagal.", source_id)

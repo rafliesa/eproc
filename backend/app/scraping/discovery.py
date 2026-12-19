@@ -18,7 +18,12 @@ import pymupdf
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from app.modules.sources import validate_url
-from app.modules.tender_links import BANK_JATIM, bank_jatim_download_caption, tender_key
+from app.modules.tender_links import (
+    BANK_JATIM,
+    bank_jatim_download_caption,
+    is_bank_jatim_pdf,
+    tender_key,
+)
 from app.modules.tender_types import CheckResult, PageSample, PortalLink, TenderData
 from app.scraping.http_types import Document, FetchError
 from app.scraping.rules import RuleCandidate, SourceRule, make_sample
@@ -488,10 +493,12 @@ class _Discovery:
         render: Callable[[str], Document] | None,
         rules: Sequence[RuleCandidate] = (),
         known: Mapping[str, str] | None = None,
+        bank_pdfs: Mapping[str, str] | None = None,
     ):
         self.rules = rules
         # Details stored by earlier checks, by official URL.
         self.known = known or {}
+        self.bank_pdfs = bank_pdfs or {}
         self.leading = LEADING_DETAILS
         self.rule: SourceRule | None = None
         self.rule_id: str | None = None
@@ -617,6 +624,20 @@ class _Discovery:
         except FetchError:
             return item
 
+        if (
+            document.status == 200
+            and not document.authenticated
+            and not document.body.strip()
+            and url.startswith(BANK_JATIM + "/")
+            and (link := self.bank_pdfs.get(url))
+            and is_bank_jatim_pdf(link)
+        ):
+            text, complete = self._bank_pdf(item, link)
+            item.description = text
+            if text and complete:
+                item.detail_status = "available"
+            return item
+
         values, malformed = _values(
             _article_fields(page, document.url, title), "Artikel", item.evidence
         )
@@ -633,17 +654,11 @@ class _Discovery:
                     document.url,
                     node.attributes.get("src") or node.attributes.get("href", ""),
                 )
-                if not link or not urlsplit(link).path.lower().endswith(".pdf"):
+                if not link or not is_bank_jatim_pdf(link):
                     continue
-                text, complete, _ = self._attachment("attachment", link)
-                item.links.append(
-                    PortalLink(
-                        kind="attachment", url=link, title="Pengumuman", text=text
-                    )
-                )
+                text, complete = self._bank_pdf(item, link)
                 if text:
                     values["description"] = text
-                    item.evidence["description"] = f"PDF · {text[:180]}"
                 malformed |= not complete
                 break
         if document.url.startswith("https://phc.co.id/news-room/procurement/"):
@@ -695,6 +710,15 @@ class _Discovery:
             item = item.model_copy(update=values)
             item.detail_status = "available" if not malformed else "unavailable"
         return item
+
+    def _bank_pdf(self, item: TenderData, link: str) -> tuple[str | None, bool]:
+        text, complete, _ = self._attachment("attachment", link)
+        item.links.append(
+            PortalLink(kind="attachment", url=link, title="Pengumuman", text=text)
+        )
+        if text:
+            item.evidence["description"] = f"PDF · {text[:180]}"
+        return text, complete
 
     def _page(
         self,
@@ -1267,10 +1291,12 @@ def discover(
     render: Callable[[str], Document] | None = None,
     rules: Sequence[RuleCandidate] = (),
     known: Mapping[str, str] | None = None,
+    *,
+    bank_pdfs: Mapping[str, str] | None = None,
 ) -> CheckResult:
     """Check a public list using loaders that guard each network hop before access."""
     try:
         source = validate_url(source_url).original
     except ValueError:
         return CheckResult(status="failed", items=[], reason="URL sumber tidak valid.")
-    return _Discovery(source, fetch, render, rules, known).run(source)
+    return _Discovery(source, fetch, render, rules, known, bank_pdfs).run(source)

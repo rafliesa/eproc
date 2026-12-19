@@ -29,7 +29,9 @@ from app.models import (
 )
 from app.modules.sources import validate_url
 from app.modules.tender_links import (
+    BANK_JATIM,
     bank_jatim_download_caption,
+    is_bank_jatim_pdf,
     is_sealed,
     stable_url,
     tender_key,
@@ -321,17 +323,34 @@ def record_check(
     return check
 
 
-def stored_details(session: Session, source_id: str, now: datetime) -> dict[str, str]:
-    """Map tenders to a settled detail outcome, leaving out those that may change."""
-    versions = session.execute(
+def _stored_payloads(session: Session, source_id: str):
+    return session.scalars(
         select(TenderVersion.payload)
         .join(Tender, Tender.id == TenderVersion.tender_id)
         .where(Tender.source_id == source_id, Tender.is_sample.is_(False))
         .ext(distinct_on(TenderVersion.tender_id))
         .order_by(TenderVersion.tender_id, TenderVersion.observed_at.desc())
-    ).scalars()
+    )
+
+
+def stored_bank_pdfs(session: Session, source_id: str) -> dict[str, str]:
+    """Reuse only public document links observed on the bank's own articles."""
+    pdfs = {}
+    for payload in _stored_payloads(session, source_id):
+        data = TenderData.model_validate(payload)
+        if data.restricted or not data.official_url.startswith(BANK_JATIM + "/"):
+            continue
+        for link in data.links:
+            if link.kind == "attachment" and is_bank_jatim_pdf(link.url):
+                pdfs[data.official_url] = link.url
+                break
+    return pdfs
+
+
+def stored_details(session: Session, source_id: str, now: datetime) -> dict[str, str]:
+    """Map tenders to a settled detail outcome, leaving out those that may change."""
     found = defaultdict(set)
-    for payload in versions:
+    for payload in _stored_payloads(session, source_id):
         data = TenderData.model_validate(payload)
         if bank_jatim_download_caption(data.official_url, data.description):
             continue

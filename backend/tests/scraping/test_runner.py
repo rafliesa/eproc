@@ -574,6 +574,48 @@ def test_bank_jatim_reads_public_pdf_instead_of_download_caption(monkeypatch):
     assert item.description is None and item.detail_status == "unavailable"
 
 
+def test_bank_jatim_uses_stored_pdf_only_when_public_article_is_blank(monkeypatch):
+    from app.scraping import discovery
+
+    home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+    article = f"{home}/pengadaan-lift"
+    pdf = "https://www.bankjatim.co.id/files/pengumuman/lift.pdf"
+    listing = f'<a href="{article}">Pengadaan Lift Bank Jatim</a>'.encode()
+    monkeypatch.setattr(
+        discovery, "_pdf_text", lambda *_: ("Syarat peserta tender", True)
+    )
+    opened = []
+
+    def check(status, saved_pdf):
+        def fetch(url):
+            opened.append(url)
+            if url == pdf:
+                return Document(url, b"%PDF-test", "application/pdf")
+            return Document(
+                url,
+                listing if url == home else b"",
+                "text/html",
+                200 if url == home else status,
+            )
+
+        result = runner.discover(home, fetch, bank_pdfs={article: saved_pdf})
+        return result.items[0]
+
+    item = check(200, pdf)
+    assert (
+        item.detail_status == "available"
+        and item.description == "Syarat peserta tender"
+    )
+    assert [(link.url, link.text) for link in item.links] == [(pdf, item.description)]
+    opened.clear()
+    assert check(403, pdf).detail_status == "access_required"
+    assert (
+        check(200, "https://example.org/files/pengumuman/lift.pdf").detail_status
+        == "unavailable"
+    )
+    assert pdf not in opened and all(url.startswith(home) for url in opened)
+
+
 def test_bank_jatim_rotates_unread_details_even_when_budget_is_small(monkeypatch):
     from app.scraping import table
 

@@ -321,6 +321,8 @@ def check_portal(
     access: PortalAccess | None = None,
     rules: Sequence[RuleCandidate] = (),
     known: Mapping[str, str] | None = None,
+    *,
+    bank_pdfs: Mapping[str, str] | None = None,
 ) -> CheckResult:
     # The vendor portal publishes the public list under “Pengumuman Tender”.
     # Never forward the original host's session or learned rules to another host.
@@ -332,7 +334,9 @@ def check_portal(
     except FetchError:
         return CheckResult(status="failed", items=[], reason="URL portal tidak valid.")
     try:
-        result = _check(session, url, rules, known)
+        if url != BANK_JATIM or access is not None:
+            bank_pdfs = None
+        result = _check(session, url, rules, known, bank_pdfs)
         if (
             url == feeds.IOM
             and access is None
@@ -350,7 +354,9 @@ def check_portal(
             # The bank links to an independent annual archive on each detail page.
             year = datetime.now(ZoneInfo("Asia/Jakarta")).year
             archive = f"{url}/archive/{year}"
-            alternative = discover(archive, session.fetch, known=known)
+            alternative = discover(
+                archive, session.fetch, known=known, bank_pdfs=bank_pdfs
+            )
             if alternative.items:
                 result = alternative.model_copy(
                     update={
@@ -375,6 +381,7 @@ def _check(
     url: str,
     rules: Sequence[RuleCandidate],
     known: Mapping[str, str] | None = None,
+    bank_pdfs: Mapping[str, str] | None = None,
 ) -> CheckResult:
     try:
         try:
@@ -494,6 +501,7 @@ def _check(
         lambda target: render_page(target, session.fetch, session.resource),
         rules,
         known,
+        bank_pdfs=bank_pdfs,
     )
     if session.public_result and len(session.public_result.items) >= len(result.items):
         return session.public_result
