@@ -170,16 +170,37 @@ def test_ancol_complete_only_when_all_announcements_and_dates_present():
     assert feeds.ancol_announcements(resource).status == "partial"
 
 
-def test_pelindo_enlarges_only_the_public_tender_list(monkeypatch):
+def test_pelindo_checks_beyond_short_page_and_reports_missing_rows(monkeypatch):
+    import json
+
+    calls = []
+
     class Public:
         def check_resource(self, method, url):
             pass
 
         def resource(self, method, url, body, headers):
-            assert "pageSize=50&" in url
+            calls.append(url)
+            n = len(calls)
+            assert f"pageNumber={n}&pageSize=10&" in url
+            rows = [
+                dict(
+                    nama="Pemeliharaan dermaga",
+                    tracking_number=f"PMH-{i}",
+                    lokasi="Jakarta",
+                    bidang="Sipil",
+                )
+                for i in range((n - 1) * 10, min(n * 10, 18))
+            ]
             return Document(
                 url,
-                b'{"PageNumber":1,"TotalItems":1,"Data":[{"nama":"Pemeliharaan dermaga","tracking_number":"PMH-1","lokasi":"Jakarta","bidang":"Sipil"}]}',
+                json.dumps(
+                    dict(
+                        PageNumber=n if rows else 0,
+                        TotalItems=29 if rows else 0,
+                        Data=rows,
+                    )
+                ).encode(),
                 "application/json",
             )
 
@@ -194,6 +215,10 @@ def test_pelindo_enlarges_only_the_public_tender_list(monkeypatch):
         {},
     )
     assert s.public_result.items[0].location == "Jakarta"
+    assert len(calls) == 3 and len(s.public_result.items) == 18
+    assert (
+        s.public_result.status == "partial" and "18 dari 29" in s.public_result.reason
+    )
 
 
 def test_ntb_filters_awards_and_reads_article_text_from_public_feed():

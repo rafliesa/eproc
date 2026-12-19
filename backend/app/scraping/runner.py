@@ -102,16 +102,17 @@ class CrawlSession:
             and method == "GET"
             and url.startswith(feeds.PELINDO_API + "?pageNumber=1&pageSize=10&tahun=")
         ):
-            enlarged = url.replace("&pageSize=10&", "&pageSize=50&")
-            try:
-                response = self._send(
-                    lambda: load(method, enlarged, body, headers), RESOURCE_INTERVAL
+
+            def get_page(number: int) -> Document:
+                target = url.replace("?pageNumber=1&", f"?pageNumber={number}&")
+                self.client.check_resource(method, target)
+                return self._send(
+                    lambda: load(method, target, body, headers), RESOURCE_INTERVAL
                 )
-                self.public_result = feeds.pelindo_result(response)
-                if self.public_result:
-                    return response
-            except FetchError:
-                pass
+
+            response = get_page(1)
+            self.public_result = feeds.pelindo_result(response, get_page)
+            return response
         if (
             method == "POST"
             and url == "https://www.ungm.org/Public/Notice/Search"

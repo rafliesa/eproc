@@ -100,17 +100,42 @@ PELINDO = "https://p-eproc.pelindo.co.id/pages/tender-umum"
 PELINDO_API = "https://pelindo-hub.pelindo.co.id/prod/api/eproc/portal/TenderUmum"
 
 
-def pelindo_result(doc: Document) -> CheckResult | None:
-    if doc.status != 200 or doc.content_type != "application/json" or doc.authenticated:
-        return None
-    try:
-        page = json.loads(doc.body)
-        if page["PageNumber"] != 1 or not isinstance(page["Data"], list):
-            return None
-    except (ValueError, KeyError, TypeError, RecursionError):
-        return None
+def pelindo_result(
+    doc: Document, get_page: Callable[[int], Document]
+) -> CheckResult | None:
+    rows = []
+    pages = 0
+    total = None
+    for number in range(1, 6):
+        try:
+            if number > 1:
+                doc = get_page(number)
+            if (
+                doc.status != 200
+                or doc.content_type != "application/json"
+                or doc.authenticated
+            ):
+                break
+            page = json.loads(doc.body)
+            batch = page["Data"]
+            if (
+                page["PageNumber"] != number
+                or not isinstance(batch, list)
+                or not 0 < len(batch) <= 10
+            ):
+                break
+            if total is None:
+                total = page["TotalItems"]
+            if type(total) is not int or total < 1 or page["TotalItems"] != total:
+                break
+        except (FetchError, ValueError, KeyError, TypeError, RecursionError):
+            break
+        rows.extend(batch)
+        pages += 1
+        if number * 10 >= total:
+            break
     items = {}
-    for row in page["Data"][:50]:
+    for row in rows:
         if not isinstance(row, dict):
             continue
         fields = {
@@ -146,9 +171,9 @@ def pelindo_result(doc: Document) -> CheckResult | None:
         return CheckResult(
             status="partial",
             items=list(items.values()),
-            pages=1,
+            pages=pages,
             list_url=PELINDO,
-            reason="Daftar tahun berjalan terbaca. Detail dan arsip tahun lain belum diperiksa.",
+            reason=f"{len(items)} dari {total} paket Pelindo terbaca. Detail dan arsip belum lengkap.",
         )
     return None
 
