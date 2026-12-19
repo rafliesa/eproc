@@ -128,6 +128,26 @@ def test_rejects_any_unsafe_dns_answer(address, mocked_portal):
     assert not requests
 
 
+def test_retry_after_is_not_retried_as_transient(mocked_portal):
+    _, requests, outcomes, _ = mocked_portal
+    outcomes.extend([reply(503, {"Retry-After": "180"}), reply(503)])
+    with pytest.raises(FetchError, match="http_status"):
+        SafeFetcher(SOURCE)(SOURCE)
+    with pytest.raises(FetchError, match="http_503"):
+        SafeFetcher(SOURCE)(SOURCE)
+    assert len(requests) == 2
+
+
+def test_firewall_javascript_challenge_stops_without_following_script(mocked_portal):
+    _, requests, outcomes, _ = mocked_portal
+    outcomes.append(
+        reply(307, {"Server": "Sucuri/Cloudproxy", "Content-Type": "text/html"})
+    )
+    with pytest.raises(FetchError, match="verification_required"):
+        SafeFetcher(SOURCE)(SOURCE)
+    assert len(requests) == 1
+
+
 def test_same_host_upgrade_revalidates_each_hop_and_sends_no_cookie(mocked_portal):
     queries, requests, outcomes, answers = mocked_portal
     source = "http://portal.example/root#tab%2Flist"
