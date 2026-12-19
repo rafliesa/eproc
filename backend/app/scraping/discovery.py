@@ -5,9 +5,11 @@ from collections import deque
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from hashlib import sha256
 from html import escape
 from itertools import islice
 from pathlib import Path
+from threading import Lock
 from time import monotonic
 from typing import Literal
 from urllib.parse import urljoin, urlsplit
@@ -591,11 +593,11 @@ class _Discovery:
                     scan = self._read(src)
                     if (
                         scan.status == 200
+                        and not scan.authenticated
                         and _media(scan) == "image/jpeg"
                         and scan.body.startswith(b"\xff\xd8\xff")
                     ):
-                        with pymupdf.open(stream=scan.body, filetype="jpeg") as image:
-                            text = _ocr_page(image[0], self.deadline)
+                        text = _phc_text(scan.body, self.deadline)
                 except (FetchError, RuntimeError, ValueError):
                     pass
                 item.links.append(
@@ -1114,6 +1116,28 @@ class _Discovery:
             rule_id=self.rule_id,
             rejected_rules=self.rejected_rules,
         )
+
+
+_phc_cache: dict[bytes, str] = {}
+_phc_lock = Lock()
+
+
+def _phc_text(body: bytes, deadline: float) -> str | None:
+    # Revalidate the image on each check. Keep only successful text, never JPEGs.
+    if not (OCR_DATA / "ind.traineddata").is_file():
+        return None
+    key = sha256(body).digest()
+    with _phc_lock:
+        if key in _phc_cache:
+            return _phc_cache[key]
+    with pymupdf.open(stream=body, filetype="jpeg") as image:
+        text = _ocr_page(image[0], deadline)
+    if text:
+        with _phc_lock:
+            if len(_phc_cache) >= 64:
+                _phc_cache.pop(next(iter(_phc_cache)))
+            _phc_cache[key] = text
+    return text
 
 
 def _ocr_page(page, deadline: float) -> str | None:

@@ -57,7 +57,24 @@ class CrawlSession:
         if self.initial and urldefrag(url).url == urldefrag(self.initial.url).url:
             return self.initial
         try:
-            doc = self._get(url)
+            try:
+                doc = self._get(url)
+            except FetchError as transient:
+                if (
+                    self.access is not None
+                    or self.origin != "phc.co.id"
+                    or not url.startswith("https://phc.co.id/images/")
+                    or str(transient)
+                    not in {
+                        "fetch_timeout",
+                        "network_failed",
+                        "http_502",
+                        "http_503",
+                        "http_504",
+                    }
+                ):
+                    raise
+                doc = self._get(url)
         except FetchError as exc:
             # Some portals send anonymous visitors to a separate sign-in host.
             if str(exc) != "outside_source" or (cookie := self._cookie()) is None:

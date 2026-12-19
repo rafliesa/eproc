@@ -341,6 +341,21 @@ def test_bank_jatim_public_archive_after_empty_front_page(monkeypatch):
     )
 
 
+def test_phc_retries_transient_scan_timeout_once(monkeypatch):
+    url = "https://phc.co.id/images/pengadaan.jpg"
+    calls = []
+
+    def fetch(target):
+        calls.append(target)
+        if len(calls) == 1:
+            raise FetchError("fetch_timeout")
+        return Document(target, b"jpeg", "image/jpeg")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    session = runner.CrawlSession("https://phc.co.id/news-room/procurement")
+    assert session.fetch(url).body == b"jpeg" and calls == [url, url]
+
+
 def test_service_unavailable_retried_once_and_reported(monkeypatch):
     calls = []
 

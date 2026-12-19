@@ -292,6 +292,26 @@ def test_u10_discards_unsafe_final_destination_and_sanitizes_transport_errors():
     assert "synthetic-secret" not in partial.model_dump_json()
 
 
+def test_phc_reuses_only_successful_ocr_for_identical_public_bytes(
+    monkeypatch, tmp_path
+):
+    from app.scraping import discovery
+
+    monkeypatch.setattr(discovery, "OCR_DATA", tmp_path)
+    (tmp_path / "ind.traineddata").touch()
+    answers = iter([None, "first", "changed"])
+    monkeypatch.setattr(discovery, "_ocr_page", lambda *_: next(answers))
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        scan = page.get_pixmap().tobytes("jpeg")
+        page.insert_text((30, 30), "new notice")
+        updated = page.get_pixmap().tobytes("jpeg")
+    assert discovery._phc_text(scan, 0) is None
+    assert discovery._phc_text(scan, 0) == "first"
+    assert discovery._phc_text(scan, 0) == "first"
+    assert discovery._phc_text(updated, 0) == "changed"
+
+
 def test_ocr_fallback_reads_only_image_pages_with_local_model(monkeypatch, tmp_path):
     from time import monotonic
 
