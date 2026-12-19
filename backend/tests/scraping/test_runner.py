@@ -7,6 +7,344 @@ HTML = b"""<table><thead><tr><th>Kode Tender</th><th>Nama Paket</th></tr></thead
 <tbody><tr><td>ABC</td><td><a href="/details">Pengadaan neon</a></td></tr></tbody></table>"""
 
 
+def test_ungm_requests_extra_rows_to_detect_truncated_results(monkeypatch):
+    import json
+
+    class Public:
+        def check_resource(self, method, url):
+            pass
+
+        def resource(self, method, url, body, headers):
+            query = json.loads(body)
+            assert query["PageSize"] == 15 and not query["Countries"]
+            start = query["PageIndex"] * 15
+            html = "".join(
+                f'<div class="notice-table" data-noticeid="{i}"></div>'
+                for i in range(start, start + 15)
+            )
+            return Document(url, html.encode(), "text/html")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: Public())
+    session = runner.CrawlSession("https://www.ungm.org/Public/Notice")
+    result = session.resource(
+        "POST",
+        "https://www.ungm.org/Public/Notice/Search",
+        b'{"PageIndex":0,"PageSize":15,"Countries":[]}',
+        {},
+    )
+    assert result.text.count("data-noticeid") == 30
+
+
+def test_ut_rejected_api_prevents_false_empty(monkeypatch):
+    class Public:
+        def check_resource(self, method, url):
+            pass
+
+        def resource(self, method, url, *args):
+            return Document(
+                url,
+                b"<title>Request Rejected</title>The requested URL was rejected.",
+                "text/html",
+            )
+
+        def __call__(self, url):
+            return Document(url, b"<main>Pengumuman</main>", "text/html")
+
+    def render(url, fetch, resource):
+        resource("GET", "https://promiseterbuka.ut.ac.id/api/sidapet", None, {})
+        return Document(
+            url,
+            b"<table><tr><td>Belum ada data yang tersedia untuk ditampilkan saat ini</td></tr></table>",
+            "text/html",
+        )
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: Public())
+    monkeypatch.setattr(runner, "render_page", render)
+    assert (
+        runner.check_portal("https://promiseterbuka.ut.ac.id/pengumuman").status
+        == "access_required"
+    )
+
+
+def test_lamong_pager_accepts_hyphenated_container():
+    from app.scraping import feeds
+
+    url = "https://eproc.lamongenergi.co.id/"
+    pager = b"""<a onclick="$.post('paket_json/home/', {'page':14,'content':'area-paket-lelang','show':14,'array_serialized':'a:1:{}'}, function(data){})">&rsaquo;</a>"""
+
+    def resource(method, target, body, headers):
+        assert target == url + "paket_json/home/"
+        return Document(
+            target,
+            b'<a href="app/index/paket_lelang_detil/?eid=3">Halaman 2</a>',
+            "text/html",
+        )
+
+    assert (
+        "Halaman 2"
+        in feeds.expand_cards(Document(url, pager, "text/html"), resource).text
+    )
+
+
+def test_ui_pager_uses_only_known_public_post_and_stops_on_repeat():
+    from app.scraping import feeds
+
+    url = "https://eproc.ui.ac.id/main/index/tender"
+    pager = b"""<a href="javascript:void(0);" onclick="$.post('paket_json/tender/', {'page' : 5, 'content' : 'tbodyPaketLelang', 'show' : 5, 'array_serialized' : 'a:1:{}' }, function(data){})">&rsaquo;</a>"""
+
+    offsets = []
+
+    def resource(method, target, body, headers):
+        from urllib.parse import parse_qs
+
+        offset = parse_qs(body)[b"page"][0]
+        offsets.append(offset)
+        assert (
+            method == "POST"
+            and target.rstrip("/") == "https://eproc.ui.ac.id/paket_json/tender"
+        )
+        return Document(
+            target,
+            b'<a href="main/index/paket_detil/?eid=3">Pengadaan kedua</a>'
+            + pager.replace(b"tender/", b"tender").replace(
+                b"'page' : 5", b"'page' : 10"
+            ),
+            "text/html",
+        )
+
+    doc = feeds.expand_cards(
+        Document(url, b"<main>Daftar</main>" + pager, "text/html"), resource
+    )
+    assert doc.text.count("Pengadaan kedua") == 1
+    assert offsets == [b"5", b"10"]
+
+
+def test_next_chunk_retries_only_transient_same_origin_get(monkeypatch):
+    class Public:
+        def check_resource(self, method, url):
+            pass
+
+        def resource(self, *args):
+            raise FetchError("network_failed")
+
+        def __call__(self, url):
+            return Document(url, b"loaded", "application/javascript")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: Public())
+    session = runner.CrawlSession(LIST)
+    doc = session.resource(
+        "GET", "https://example.org/_next/static/chunks/page.js", None, {}
+    )
+    assert doc.body == b"loaded" and session.remaining == runner.MAX_REQUESTS - 2
+
+
+def test_ancol_complete_only_when_all_announcements_and_dates_present():
+    import json
+
+    from app.scraping import feeds
+
+    row = {
+        "ptm_number": "A1",
+        "ptm_subject_of_work": "Jasa Cetak",
+        "ptm_district": "Unit A",
+        "q_info": "Kertas",
+        "ptp_klasifikasi_peserta": "Kecil",
+        "ptp_reg_opening_date": "/Date(1797555600000)/",
+        "ptp_reg_closing_date": "/Date(1797915600000)/",
+        "statusCaption": "Open",
+    }
+
+    def resource(method, url, body, headers):
+        return Document(
+            url,
+            json.dumps({"Status": 0, "totalcount": 1, "result": [row]}).encode(),
+            "application/json",
+        )
+
+    result = feeds.ancol_announcements(resource)
+    assert (
+        result.status == "complete"
+        and result.items[0].registration_end.timestamp() == 1797915600
+    )
+    row["ptp_reg_closing_date"] = "?"
+    assert feeds.ancol_announcements(resource).status == "partial"
+
+
+def test_pelindo_enlarges_only_the_public_tender_list(monkeypatch):
+    class Public:
+        def check_resource(self, method, url):
+            pass
+
+        def resource(self, method, url, body, headers):
+            assert "pageSize=50&" in url
+            return Document(
+                url,
+                b'{"PageNumber":1,"TotalItems":1,"Data":[{"nama":"Pemeliharaan dermaga","tracking_number":"PMH-1","lokasi":"Jakarta","bidang":"Sipil"}]}',
+                "application/json",
+            )
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: Public())
+    home = "https://p-eproc.pelindo.co.id/pages/tender-umum"
+    s = runner.CrawlSession(home)
+    s.initial = Document(home, b"<main></main>", "text/html")
+    s.resource(
+        "GET",
+        "https://pelindo-hub.pelindo.co.id/prod/api/eproc/portal/TenderUmum?pageNumber=1&pageSize=10&tahun=2026",
+        None,
+        {},
+    )
+    assert s.public_result.items[0].location == "Jakarta"
+
+
+def test_ntb_filters_awards_and_reads_article_text_from_public_feed():
+    import json
+
+    from app.scraping import feeds
+
+    def resource(method, url, body, headers):
+        assert url.startswith(
+            "https://admin.bankntbsyariah.co.id/api/news-post-by-menu/lelang-pengadaan?"
+        )
+        page = 1 if url.endswith("page=1") else 2
+        article = {
+            "title": "Tender Alat Kantor",
+            "slug": "alat-kantor",
+            "date": "26 Oktober 2026",
+            "content": "<p>Pengiriman ke kantor cabang Mataram</p>",
+        }
+        rows = (
+            [dict(article, title="Pengumuman Pemenang Tender")]
+            if page == 1
+            else [article]
+        )
+        return Document(
+            url,
+            json.dumps(
+                {"data": {"current_page": page, "last_page": 2, "data": rows}}
+            ).encode(),
+            "application/json",
+        )
+
+    result = feeds.ntb_announcements(resource)
+    assert result.pages == 2 and len(result.items) == 1
+    assert str(result.items[0].published_at) == "2026-10-26"
+    assert result.items[0].description == "Pengiriman ke kantor cabang Mataram"
+
+
+def test_mrt_reads_public_cards_strips_tokens_and_keeps_first_page_on_error():
+    import json
+
+    from app.scraping import feeds
+
+    home = "https://eproc.jakartamrt.co.id/announcement"
+    initial = Document(home, b'<meta name="csrf-token" content="sample">', "text/html")
+
+    def resource(method, url, body, headers):
+        assert url == home + "/getProc" and method == "POST"
+        if b"page=2" in body:
+            raise FetchError("fetch_timeout")
+        html = '<a href="/announcement/detail/123?_token=sample"><div class="pi-card-title">Pekerjaan Rel</div><span class="badge">On Going</span><div class="sec-content">17 Dec 2026 - 19 Dec 2026</div></a>'
+        return Document(
+            url,
+            json.dumps({"html": html, "count": 99, "maxpage": 3}).encode(),
+            "text/html",
+        )
+
+    result = feeds.mrt_announcements(initial, resource)
+    assert result.status == "partial" and result.pages == 1 and len(result.items) == 1
+    assert result.items[0].official_url == home + "/detail/123"
+    assert str(result.items[0].registration_end) == "2026-12-19"
+    assert "sample" not in result.model_dump_json(exclude_none=True)
+
+
+def test_kai_uses_public_paging_and_separate_codes_for_matching_titles():
+    import json
+    from urllib.parse import parse_qs
+
+    from app.scraping import feeds
+
+    def resource(method, url, body, headers):
+        assert method == "POST" and url.endswith(
+            "getListPengadaanOnlinePagging.promise?id=1"
+        )
+        offset = int(parse_qs(body)[b"start"][0])
+        row = {
+            "njdl": "Pembelian Mesin",
+            "nisi": "Kantor Pusat",
+            "ntglAwl": 1797354000000,
+            "inisialisasi": {"pnoP": f"P{offset}", "pket": "Pengadaan untuk stasiun"},
+        }
+        return Document(
+            url,
+            json.dumps({"iTotalDisplayRecords": 2, "aaData": [row]}).encode(),
+            "application/json",
+        )
+
+    result = feeds.kai_announcements(resource)
+    assert result.pages == 2 and result.status == "partial"
+    assert [i.code for i in result.items] == ["P0", "P1"]
+    assert result.items[0].description == "Pengadaan untuk stasiun"
+
+
+def test_bank_jatim_public_archive_after_empty_front_page(monkeypatch):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+    archive = home + "/archive/" + str(datetime.now(ZoneInfo("Asia/Jakarta")).year)
+
+    def fetch(target):
+        if target == home:
+            return Document(home, b"", "text/html")
+        if target == archive:
+            return Document(
+                target,
+                b'<a href="/id/informasi/lelang-pengadaan/gedung">Pemborongan Renovasi Gedung</a>',
+                "text/html",
+            )
+        return Document(
+            target, b"<dl><dt>Lokasi</dt><dd>Surabaya</dd></dl>", "text/html"
+        )
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(runner, "render_page", lambda url, *_: fetch(url))
+    result = runner.check_portal(home)
+    assert (
+        result.status == "partial"
+        and result.list_url == archive
+        and len(result.items) == 1
+    )
+
+
+def test_service_unavailable_retried_once_and_reported(monkeypatch):
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        raise FetchError("http_503")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(runner, "sleep", lambda _: None)
+    result = runner.check_portal(LIST)
+    assert calls == [LIST, LIST] and "503" in result.reason
+
+
+def test_initial_timeout_recovered_once_within_budget(monkeypatch):
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        if len(calls) == 1:
+            raise FetchError("fetch_timeout")
+        return Document(url, HTML.replace(b"/details", b"#"), "text/html")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(runner, "MIN_INTERVAL", 0)
+    result = runner.check_portal(SOURCE)
+    assert calls == [SOURCE, SOURCE]
+    assert result.items[0].code == "ABC"
+
+
 def test_effective_list_after_tls_upgrade(monkeypatch):
     calls = []
 
@@ -42,3 +380,156 @@ def test_no_raw_network_diagnostic_or_retry_outside_budget(monkeypatch):
     monkeypatch.setattr(runner, "MAX_REQUESTS", 0)
     monkeypatch.setattr(runner, "SafeFetcher", lambda _: lambda _url: 1 / 0)
     assert runner.check_portal(SOURCE).status == "failed"
+
+
+def test_antam_requires_both_empty_indicators_on_public_exchange(monkeypatch):
+    official = "https://eproc.antam.com/escmextranet/eprocannounce.aspx"
+    page = b'<span id="lblPQEmpty">Data tidak ada</span>'
+
+    def fetch(target):
+        assert target == official
+        return Document(target, page, "text/html")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(runner, "render_page", lambda url, *_: fetch(url))
+    url = "https://www.antam.com/id/e-procurement"
+    assert runner.check_portal(url).status == "failed"
+    page += b'<span id="lblRegEmpty">Data tidak ada</span>'
+    result = runner.check_portal(url)
+    assert (
+        result.status == "complete" and result.list_url == official and not result.items
+    )
+
+
+def test_vale_confirms_empty_only_with_explicit_zero_and_empty_list(monkeypatch):
+    class Public:
+        def __call__(self, url):
+            return Document(url, b"<html></html>", "text/html")
+
+        def check_resource(self, method, url):
+            assert method == "POST" and url.endswith("/announcement/ByIsOpen")
+
+        def resource(self, method, url, body, headers):
+            return Document(url, b'{"List":[],"Count":0}', "application/json")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: Public())
+    monkeypatch.setattr(runner, "render_page", lambda url, *_: Public()(url))
+    result = runner.check_portal(
+        "https://eproc.valeindonesia.co.id/#/pengumuman-pengadaan-client"
+    )
+    assert result.status == "complete" and result.pages == 1 and not result.items
+
+
+def test_pln_preserves_non_khs_rows_if_second_list_times_out(monkeypatch):
+    class Public:
+        def __call__(self, url):
+            return Document(url, b"<html></html>", "text/html")
+
+        def check_resource(self, method, url):
+            assert method == "GET"
+
+        def resource(self, method, url, body, headers):
+            if "alldatakhs" in url:
+                raise FetchError("fetch_timeout")
+            return Document(
+                url,
+                b'{"recordsFiltered":"1","data":{"pengumumanPengadaanList":[{"noPengadaan":"A1","namaPengadaan":"Trafo"}]}}',
+                "application/json",
+            )
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: Public())
+    monkeypatch.setattr(runner, "render_page", lambda url, *_: Public()(url))
+    result = runner.check_portal("https://eproc.pln.co.id/portal/homepage")
+    assert result.status == "partial" and [item.code for item in result.items] == ["A1"]
+
+
+def test_pengadaan_large_page_and_verified_detail():
+    from app.scraping import feeds
+
+    def fetch(url):
+        if url.endswith("/abc123"):
+            return Document(
+                url,
+                b'{"id":"abc123","title":"Lift","workLocation":"Bogor","procurementMethod":"Seleksi"}',
+                "application/json",
+            )
+        assert url.endswith("?page=1&limit=50")
+        return Document(
+            url,
+            b'{"meta":{"pagination":{"page":1,"totalPages":1}},"data":[{"id":"abc123","title":"Lift","category":{"name":"Barang"},"estimateAmount":"150000"}]}',
+            "application/json",
+        )
+
+    result = feeds.announcements(feeds.PENGADAAN, fetch)
+    item = result.items[0]
+    assert (item.category, item.hps, item.method, item.location) == (
+        "Barang",
+        150000,
+        "Seleksi",
+        "Bogor",
+    )
+    assert item.detail_status == "available"
+
+
+def test_pengadaan_api_rejects_repeated_pages(monkeypatch):
+    import json
+
+    url = "https://tender.pengadaan.com/tender"
+
+    def fetch(target):
+        if target == url:
+            return Document(url, b"<main></main>", "text/html")
+        payload = {
+            "data": [
+                {
+                    "title": "Perbaikan Lift",
+                    "organizerName": "Gedung A",
+                    "publicationStatusLabel": "Masih Dibuka",
+                }
+            ],
+            "meta": {"pagination": {"page": 1, "totalPages": 100}},
+        }
+        return Document(target, json.dumps(payload).encode(), "application/json")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(runner, "render_page", lambda url, *_: fetch(url))
+    result = runner.check_portal(url)
+    assert result.pages == 1
+    assert [(i.title, i.organizer) for i in result.items] == [
+        ("Perbaikan Lift", "Gedung A")
+    ]
+
+
+def test_injourney_public_api_filters_awards_and_keeps_source_dates(monkeypatch):
+    import json
+
+    url = "https://iaproc.injourneyairports.id/"
+
+    def fetch(target):
+        if target == url:
+            return Document(url, b"<app-root></app-root>", "text/html")
+        if target == url + "v1/api/announcements?page=2":
+            raise FetchError("fetch_timeout")
+        assert target == url + "v1/api/announcements"
+        data = [
+            {"type": "pengumuman_pemenang", "title": "Pemenang"},
+            {
+                "type": "pengumuman_tender_umum",
+                "title": "Tender Renovasi",
+                "announcement_date": "2026-12-17",
+                "join_end_date": "2026-12-21 16:30:00",
+            },
+        ]
+        payload = {
+            "status": True,
+            "data": {"announcements": {"data": data, "last_page": 149}},
+        }
+        return Document(target, json.dumps(payload).encode(), "application/json")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(runner, "render_page", lambda url, *_: fetch(url))
+    result = runner.check_portal(url)
+    assert result.status == "partial"
+    assert [item.title for item in result.items] == ["Tender Renovasi"]
+    assert str(result.items[0].published_at) == "2026-12-17"
+    assert "16:30:00" in result.items[0].evidence["registration_end"]

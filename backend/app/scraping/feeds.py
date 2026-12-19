@@ -1,0 +1,801 @@
+"""Read bounded pages of the public JSON feeds used by the listing pages."""
+
+import json
+import re
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import UTC, datetime
+from time import monotonic
+from urllib.parse import quote, urlencode, urljoin
+
+from app.modules.tender_types import CheckResult, PortalLink, TenderData
+from app.scraping.discovery import EXCLUDE, _pdf_text
+from app.scraping.http_types import Document, FetchError
+from app.scraping.table import _document, _text, _values
+
+CARD_PAGERS = {
+    "https://eproc.ui.ac.id/main/index/tender": (
+        "paket_json/tender/",
+        "tbodyPaketLelang",
+        5,
+    ),
+    "https://eproc.paljaya.com/main/index/tender": (
+        "paket_json/tender/",
+        "tbodyPaketLelang",
+        5,
+    ),
+    "https://eproc.lamongenergi.co.id/": ("paket_json/home/", "area-paket-lelang", 14),
+}
+
+
+def expand_cards(doc: Document, resource: Callable) -> Document:
+    """Read local public page fragments without executing inline JavaScript."""
+    path, container, size = CARD_PAGERS[doc.url]
+    fragment = doc
+    parts = [doc.body]
+    for offset in range(size, min(40, 5 * size), size):
+        page = _document(fragment.text)
+        action = next(
+            (
+                a.attributes["onclick"]
+                for a in page.css("a[onclick]")
+                if _text(a) == "›"
+            ),
+            "",
+        )
+        endpoint = (
+            path.rstrip("/")
+            if action.startswith(f"$.post('{path.rstrip('/')}',")
+            else path
+        )
+        if not action.startswith(f"$.post('{endpoint}',"):
+            break
+        args = dict(
+            re.findall(
+                r"'(page|show|content)'\s*:\s*'?([\w-]+)'?(?=\s*[,}])",
+                action,
+            )
+        )
+        filters = re.search(r"'array_serialized'\s*:\s*'([^']{1,1024})'", action)
+        if (
+            not filters
+            or args.get("page") != str(offset)
+            or args.get("show") != str(size)
+            or args.get("content") != container
+        ):
+            break
+        args.update(array_serialized=filters[1], search="", search2="")
+        try:
+            fragment = resource(
+                "POST",
+                urljoin(doc.url, "/" + endpoint),
+                urlencode(args).encode(),
+                {
+                    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            )
+        except FetchError:
+            break
+        if (
+            fragment.status != 200
+            or fragment.authenticated
+            or fragment.content_type != "text/html"
+            or fragment.body in parts
+            or not re.search(rb"paket_(?:lelang_)?detil/", fragment.body)
+        ):
+            break
+        parts.append(fragment.body)
+    return replace(doc, body=b"\n".join(parts))
+
+
+PLN = "https://eproc.pln.co.id/portal/homepage"
+KAI = "https://rapid.kai.id/kai/portal.promise#lelangTable"
+MRT = "https://eproc.jakartamrt.co.id/announcement"
+NTB = "https://www.bankntbsyariah.co.id/posts?slug=lelang-pengadaan&page=Lelang%20Pengadaan"
+
+
+ANCOL = "https://eproc.ancol.com/eProc/tenderannouncement"
+PELINDO = "https://p-eproc.pelindo.co.id/pages/tender-umum"
+PELINDO_API = "https://pelindo-hub.pelindo.co.id/prod/api/eproc/portal/TenderUmum"
+
+
+def pelindo_result(doc: Document) -> CheckResult | None:
+    if doc.status != 200 or doc.content_type != "application/json" or doc.authenticated:
+        return None
+    try:
+        page = json.loads(doc.body)
+        if page["PageNumber"] != 1 or not isinstance(page["Data"], list):
+            return None
+    except (ValueError, KeyError, TypeError, RecursionError):
+        return None
+    items = {}
+    for row in page["Data"][:50]:
+        if not isinstance(row, dict):
+            continue
+        fields = {
+            field: (key, row[key].strip())
+            for field, key in [
+                ("code", "tracking_number"),
+                ("title", "nama"),
+                ("category", "bidang"),
+                ("location", "lokasi"),
+            ]
+            if isinstance(row.get(key), str)
+        }
+        try:
+            fields["published_at"] = (
+                "Tanggal",
+                datetime.strptime(row.get("tanggal", ""), "%m/%d/%Y %H:%M:%S")
+                .date()
+                .isoformat(),
+            )
+        except (ValueError, TypeError):
+            pass
+        evidence = {"official_url": f"Daftar · {PELINDO}"}
+        values, _ = _values(fields, "Daftar", evidence)
+        if values.get("title") and values.get("code"):
+            items[values["code"]] = TenderData(
+                **values,
+                official_url=PELINDO,
+                source_status="",
+                detail_status="unavailable",
+                evidence=evidence,
+            )
+    if items:
+        return CheckResult(
+            status="partial",
+            items=list(items.values()),
+            pages=1,
+            list_url=PELINDO,
+            reason="Daftar tahun berjalan terbaca. Detail dan arsip tahun lain belum diperiksa.",
+        )
+    return None
+
+
+def ancol_announcements(resource: Callable) -> CheckResult | None:
+    items = {}
+    pages = 0
+    complete = True
+    total = None
+    for number in range(1, 6):
+        body = urlencode(
+            dict(skip=(number - 1) * 15, page=number, pagesize=15)
+        ).encode()
+        try:
+            doc = resource(
+                "POST",
+                urljoin(ANCOL, "tenderAnnouncementManage"),
+                body,
+                {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            )
+            if (
+                doc.status != 200
+                or doc.authenticated
+                or doc.content_type != "application/json"
+            ):
+                break
+            page = json.loads(doc.body)
+            rows = page["result"]
+            if (
+                page["Status"] != 0
+                or not isinstance(rows, list)
+                or not 0 < len(rows) <= 15
+                or type(page["totalcount"]) is not int
+            ):
+                break
+            if total is not None and total != page["totalcount"]:
+                break
+            total = page["totalcount"]
+        except (FetchError, ValueError, KeyError, TypeError, RecursionError):
+            break
+        before = len(items)
+        pages += 1
+        for row in rows:
+            if not isinstance(row, dict):
+                complete = False
+                continue
+            fields = {
+                field: (key, row[key].strip())
+                for field, key in [
+                    ("code", "ptm_number"),
+                    ("title", "ptm_subject_of_work"),
+                    ("organizer", "ptm_district"),
+                    ("requirements", "ptp_klasifikasi_peserta"),
+                    ("category", "q_info"),
+                    ("source_status", "statusCaption"),
+                ]
+                if isinstance(row.get(key), str)
+            }
+            for field, key in [
+                ("registration_start", "ptp_reg_opening_date"),
+                ("registration_end", "ptp_reg_closing_date"),
+            ]:
+                match = re.fullmatch(r"/Date\((\d{13})\)/", str(row.get(key)))
+                if match:
+                    fields[field] = (
+                        key,
+                        datetime.fromtimestamp(int(match[1]) / 1000, UTC).isoformat(),
+                    )
+            evidence = {"official_url": f"Daftar · {ANCOL}"}
+            values, _ = _values(fields, "Daftar", evidence)
+            if not values.get("code") or not values.get("title"):
+                complete = False
+                continue
+            valid = (
+                len(values) == 8
+                and values["registration_end"] >= values["registration_start"]
+            )
+            complete &= valid and values["code"] not in items
+            values.setdefault("source_status", "")
+            items[values["code"]] = TenderData(
+                **values,
+                official_url=ANCOL,
+                detail_status="available" if valid else "unavailable",
+                evidence=evidence,
+            )
+        if len(items) == before or len(items) >= total:
+            break
+    if not items:
+        return None
+    complete &= len(items) == total
+    return CheckResult(
+        status="complete" if complete else "partial",
+        items=list(items.values()),
+        pages=pages,
+        list_url=ANCOL,
+        reason=None
+        if complete
+        else "Sebagian pengumuman atau jadwal Ancol belum lengkap.",
+    )
+
+
+def mrt_announcements(initial: Document, resource: Callable) -> CheckResult | None:
+    token = _document(initial.text).css_first('meta[name="csrf-token"]')
+    if not token or not token.attributes.get("content"):
+        return None
+    items = {}
+    pages = 0
+    for number in range(1, 6):
+        body = urlencode(
+            {
+                "_token": token.attributes["content"],
+                "type": "",
+                "param[search]": "",
+                "param[showing]": "36",
+                "page": number,
+            }
+        ).encode()
+        try:
+            doc = resource(
+                "POST",
+                MRT + "/getProc",
+                body,
+                {
+                    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            )
+            if doc.status != 200 or doc.authenticated:
+                break
+            data = json.loads(doc.body)
+            if not isinstance(data["html"], str):
+                break
+            page = _document(data["html"])
+        except (FetchError, TypeError, KeyError, ValueError, RecursionError):
+            break
+        prior = len(items)
+        for card in page.css("a[href]")[:50]:
+            # The portal appends a session token. Persist only the public path.
+            url = urljoin(MRT, (card.attributes["href"] or "").split("?", 1)[0])
+            title = card.css_first(".pi-card-title")
+            if (
+                not re.fullmatch(re.escape(MRT) + r"/detail/[A-Za-z0-9_-]+", url)
+                or not title
+                or not _text(title)
+                or EXCLUDE.search(_text(title))
+            ):
+                continue
+            fields = {"title": ("Judul", _text(title))}
+            if status := card.css_first(".badge"):
+                fields["source_status"] = ("Status", _text(status))
+            period = card.css_first(".sec-content")
+            if period and " - " in _text(period):
+                start, end = _text(period).split(" - ", 1)
+                fields["registration_start"] = ("Awal pendaftaran", start)
+                fields["registration_end"] = ("Akhir pendaftaran", end)
+            evidence = {"official_url": f"Daftar · {url}"}
+            values, _ = _values(fields, "Daftar", evidence)
+            if not values.get("title"):
+                continue
+            values.setdefault("source_status", "")
+            items[url] = TenderData(
+                **values,
+                official_url=url,
+                detail_status="unavailable",
+                evidence=evidence,
+            )
+        if len(items) == prior:
+            break
+        pages += 1
+        if number == data.get("maxpage"):
+            break
+    if items:
+        return CheckResult(
+            status="partial",
+            items=list(items.values()),
+            pages=pages,
+            list_url=MRT,
+            reason="Kartu publik MRT terbaca. Detail dan arsip belum lengkap.",
+        )
+    return None
+
+
+def ntb_announcements(resource: Callable) -> CheckResult | None:
+    endpoint = (
+        "https://admin.bankntbsyariah.co.id/api/news-post-by-menu/lelang-pengadaan"
+    )
+    pages = 0
+    items = {}
+    for number in range(1, 6):
+        try:
+            doc = resource("GET", f"{endpoint}?limit=50&page={number}", None, {})
+            if (
+                doc.status != 200
+                or doc.authenticated
+                or doc.content_type != "application/json"
+            ):
+                break
+            page = json.loads(doc.body)["data"]
+            rows = page["data"]
+            if page["current_page"] != number or not isinstance(rows, list) or not rows:
+                break
+        except (FetchError, TypeError, KeyError, ValueError, RecursionError):
+            break
+        pages += 1
+        for row in rows[:50]:
+            if not isinstance(row, dict):
+                continue
+            title, slug = row.get("title"), row.get("slug")
+            if (
+                not isinstance(title, str)
+                or not title.strip()
+                or EXCLUDE.search(title)
+                or not isinstance(slug, str)
+                or not re.fullmatch(r"[A-Za-z0-9_-]{1,500}", slug)
+            ):
+                continue
+            url = "https://www.bankntbsyariah.co.id/posts/" + slug
+            evidence = {"official_url": f"Daftar · {url}", "title": f"Daftar · {title}"}
+            fields = {}
+            if isinstance(row.get("date"), str):
+                fields["published_at"] = ("Tanggal", row["date"])
+            if isinstance(row.get("content"), str):
+                text = _text(_document(row["content"]).body)
+                if text:
+                    fields["description"] = ("Uraian", text[:12000])
+            values, _ = _values(fields, "Artikel", evidence)
+            links = []
+            if isinstance(row.get("document"), list):
+                for src in row["document"][:8]:
+                    if (
+                        isinstance(src, str)
+                        and src.startswith(
+                            "https://asset.bankntbsyariah.co.id/images/news/"
+                        )
+                        and src.lower().endswith(".pdf")
+                    ):
+                        try:
+                            links.append(
+                                PortalLink(
+                                    kind="attachment",
+                                    url=quote(src, safe=":/%"),
+                                    title="Pengumuman",
+                                )
+                            )
+                        except ValueError:
+                            continue
+            items[url] = TenderData(
+                **values,
+                title=title.strip(),
+                source_status="",
+                official_url=url,
+                links=links,
+                detail_status="available"
+                if values.get("description")
+                else "unavailable",
+                evidence=evidence,
+            )
+        if page.get("last_page") == number:
+            break
+    if items:
+        return CheckResult(
+            status="partial",
+            items=list(items.values()),
+            pages=pages,
+            list_url=NTB,
+            reason="Artikel pengadaan terbaca. Lampiran belum seluruhnya diverifikasi.",
+        )
+    return None
+
+
+def kai_announcements(resource: Callable) -> CheckResult | None:
+    endpoint = urljoin(KAI, "getListPengadaanOnlinePagging.promise?id=1")
+    items = {}
+    offset = pages = 0
+    for draw in range(1, 6):
+        body = urlencode(
+            dict(
+                draw=draw,
+                start=offset,
+                length=100,
+                orgId="",
+                startDate2="",
+                endDate2="",
+            )
+        ).encode()
+        try:
+            doc = resource(
+                "POST",
+                endpoint,
+                body,
+                {
+                    "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                    "X-Requested-With": "XMLHttpRequest",
+                },
+            )
+            if (
+                doc.status != 200
+                or doc.authenticated
+                or doc.content_type != "application/json"
+            ):
+                break
+            data = json.loads(doc.body)
+            rows, total = data["aaData"], data["iTotalDisplayRecords"]
+            if (
+                not isinstance(rows, list)
+                or not 0 < len(rows) <= 100
+                or type(total) is not int
+                or total < offset + len(rows)
+            ):
+                break
+        except (FetchError, ValueError, TypeError, KeyError, RecursionError):
+            break
+        before = len(items)
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(
+                row.get("inisialisasi"), dict
+            ):
+                continue
+            info = row["inisialisasi"]
+            fields = {}
+            for name, key, source in [
+                ("title", "njdl", row),
+                ("organizer", "nisi", row),
+                ("code", "pnoP", info),
+                ("description", "pket", info),
+            ]:
+                value = source.get(key)
+                if isinstance(value, str) and value.strip():
+                    fields[name] = (key, value.strip()[:12000])
+            stamp = row.get("ntglAwl")
+            if type(stamp) is int and 946684800000 <= stamp < 4102444800000:
+                fields["published_at"] = (
+                    "ntglAwl",
+                    datetime.fromtimestamp(stamp / 1000, UTC).isoformat(),
+                )
+            evidence = {"official_url": f"Daftar · {KAI}"}
+            values, _ = _values(fields, "Pengumuman", evidence)
+            if values.get("title") and values.get("code"):
+                items[values["code"]] = TenderData(
+                    **values,
+                    source_status="",
+                    detail_status="available"
+                    if values.get("description")
+                    else "unavailable",
+                    official_url=KAI,
+                    evidence=evidence,
+                )
+        if len(items) == before:
+            break
+        pages += 1
+        offset += len(rows)
+        if offset >= total:
+            break
+    if not items:
+        return None
+    return CheckResult(
+        status="partial",
+        items=list(items.values()),
+        pages=pages,
+        list_url=KAI,
+        reason="Pengumuman KAI terbaca. Dokumen dan jadwal lengkap belum terverifikasi.",
+    )
+
+
+VALE = "https://eproc.valeindonesia.co.id/#/pengumuman-pengadaan-client"
+
+
+def public_listing(home: str, resource: Callable) -> CheckResult | None:
+    """Issue the public listing queries used by PLN and Vale's visitor pages."""
+    pages = 0
+    items = {}
+    all_read = True
+    endpoints = ("alldata", "alldatakhs") if home == PLN else ("ByIsOpen",)
+    for endpoint in endpoints:
+        offset = 0
+        for number in range(1, 6):
+            try:
+                if home == PLN:
+                    url = f"https://eproc.pln.co.id/portal/pengumuman_pengadaan/{endpoint}?draw={number}&start={offset}&length=50&mysearch=&kd_wilayah=&tgl_awal=&tgl_akhir="
+                    doc = resource(
+                        "GET", url, None, {"X-Requested-With": "XMLHttpRequest"}
+                    )
+                else:
+                    url = "https://eproc.valeindonesia.co.id/PTVI.EPROC.WEBAPI/apps/vale/api/admin/announcement/ByIsOpen"
+                    doc = resource(
+                        "POST",
+                        url,
+                        json.dumps({"Offset": offset, "Limit": 50}).encode(),
+                        {"Content-Type": "application/json"},
+                    )
+                if (
+                    doc.status != 200
+                    or doc.authenticated
+                    or doc.content_type
+                    not in {"application/json", "text/plain", "text/html"}
+                ):
+                    raise ValueError
+                data = json.loads(doc.body)
+                if home == PLN:
+                    rows, total = (
+                        data["data"]["pengumumanPengadaanList"],
+                        data["recordsFiltered"],
+                    )
+                    if isinstance(total, str) and total.isdecimal():
+                        total = int(total)
+                else:
+                    rows, total = data["List"], data["Count"]
+                if (
+                    not isinstance(rows, list)
+                    or type(total) is not int
+                    or total < 0
+                    or offset + len(rows) > total
+                    or (not rows and offset < total)
+                ):
+                    raise ValueError
+            except (FetchError, ValueError, TypeError, KeyError, RecursionError):
+                all_read = False
+                break
+            pages += 1
+            mapping = (
+                {
+                    "title": "namaPengadaan",
+                    "code": "noPengadaan",
+                    "method": "metode",
+                    "category": "kategoriPengadaan",
+                    "organizer": "namaWilayah",
+                    "source_status": "tahapPengadaan",
+                }
+                if home == PLN
+                else {
+                    "title": "TenderName",
+                    "code": "TenderCode",
+                    "category": "CommodityName",
+                    "registration_start": "StartDate",
+                    "registration_end": "EndDate",
+                }
+            )
+            before = len(items)
+            for row in rows[:100]:
+                if not isinstance(row, dict):
+                    all_read = False
+                    continue
+                fields = {
+                    name: (key, row[key].strip())
+                    for name, key in mapping.items()
+                    if isinstance(row.get(key), str)
+                }
+                evidence = {"official_url": f"Daftar · {home}"}
+                values, _ = _values(fields, "Daftar", evidence)
+                if not values.get("title") or not values.get("code"):
+                    all_read = False
+                    continue
+                values.setdefault("source_status", "")
+                items[values["code"]] = TenderData(
+                    **values,
+                    official_url=home,
+                    detail_status="unavailable",
+                    evidence=evidence,
+                )
+            offset += len(rows)
+            if offset >= total:
+                break
+            if len(items) == before:
+                all_read = False
+                break
+        else:
+            all_read = False
+    if items:
+        return CheckResult(
+            status="partial",
+            items=list(items.values()),
+            pages=pages,
+            list_url=home,
+            reason="Daftar terbaca, detail atau halaman lanjutan belum lengkap.",
+        )
+    if all_read and pages:
+        return CheckResult(status="complete", items=[], pages=pages, list_url=home)
+    return None
+
+
+AIRPORTS = "https://iaproc.injourneyairports.id/"
+PENGADAAN = "https://tender.pengadaan.com/tender"
+ENDPOINTS = {
+    AIRPORTS: AIRPORTS + "v1/api/announcements",
+    PENGADAAN: "https://tender.pengadaan.com/api/v1/tenders",
+}
+AIRPORT_FIELDS = {
+    "organizer": "procurement_location_name",
+    "title": "title",
+    "source_status": "progress_status",
+    "location": "location_name",
+    "published_at": "announcement_date",
+    "registration_start": "join_start_date",
+    "registration_end": "join_end_date",
+}
+
+
+def _enrich(item: TenderData, row: dict, home: str, fetch: Callable, deadline: float):
+    if home == AIRPORTS:
+        # The download URL is temporary. Keep the stable listing as the source.
+        url = row.get("file_path")
+        if not isinstance(url, str) or not re.fullmatch(
+            re.escape(AIRPORTS) + r"v1/api/show-file/[A-Za-z0-9_=%+-]+", url
+        ):
+            return
+        doc = fetch(url)
+        if (
+            doc.status != 200
+            or doc.authenticated
+            or doc.content_type != "application/pdf"
+            or not doc.body.startswith(b"%PDF-")
+        ):
+            return
+        text, complete = _pdf_text(doc.body, deadline)
+        if text:
+            item.description = text
+            item.evidence["description"] = (
+                f"PDF · {row.get('file_name') or 'Pengumuman'}: {text[:180]}"
+            )
+            if complete:
+                item.detail_status = "available"
+        return
+    ident = row.get("id")
+    if not isinstance(ident, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", ident):
+        return
+    doc = fetch(f"{ENDPOINTS[home]}/{ident}")
+    if doc.status != 200 or doc.authenticated or doc.content_type != "application/json":
+        return
+    detail = json.loads(doc.body)
+    if (
+        not isinstance(detail, dict)
+        or detail.get("id") != ident
+        or detail.get("title") != row["title"]
+    ):
+        return
+    for name, key in [
+        ("method", "procurementMethod"),
+        ("location", "workLocation"),
+        ("category", "category"),
+    ]:
+        value = detail.get(key)
+        if isinstance(value, str) and value.strip():
+            setattr(item, name, value.strip())
+            item.evidence[name] = f"Detail · {key}: {value}"
+    if detail.get("tenderNumber"):
+        item.evidence["tender_number"] = (
+            f"Detail · tenderNumber: {detail['tenderNumber']}"
+        )
+    item.detail_status = "available"
+
+
+TENDER_FIELDS = {
+    "title": "title",
+    "organizer": "organizerName",
+    "source_status": "publicationStatusLabel",
+    "category": "category",
+}
+
+
+def announcements(home: str, fetch: Callable[[str], Document]) -> CheckResult | None:
+    endpoint = ENDPOINTS[home]
+    mapping = AIRPORT_FIELDS if home == AIRPORTS else TENDER_FIELDS
+    items = {}
+    details = {}
+    deadline = monotonic() + 90
+    pages = 0
+    for number in range(1, 6):
+        try:
+            url = endpoint if number == 1 else f"{endpoint}?page={number}"
+            if home == PENGADAAN:
+                url = f"{endpoint}?page={number}&limit=50"
+            doc = fetch(url)
+            if (
+                doc.status != 200
+                or doc.content_type != "application/json"
+                or doc.authenticated
+            ):
+                break
+            data = json.loads(doc.body)
+            if home == AIRPORTS:
+                if data["status"] is not True:
+                    break
+                page = data["data"]["announcements"]
+                rows = page["data"]
+                current, last = page.get("current_page", 1), page.get("last_page")
+            else:
+                page = data["meta"]["pagination"]
+                rows = data["data"]
+                current, last = page["page"], page["totalPages"]
+            if not isinstance(rows, list) or current != number:
+                break
+        except (FetchError, ValueError, KeyError, TypeError, RecursionError):
+            break
+        pages += 1
+        for row in rows[:100]:
+            if not isinstance(row, dict) or (
+                home == AIRPORTS and row.get("type") != "pengumuman_tender_umum"
+            ):
+                continue
+            fields = {
+                name: (key, row[key].strip())
+                for name, key in mapping.items()
+                if isinstance(row.get(key), str)
+            }
+            if home == PENGADAAN:
+                category = row.get("category")
+                if isinstance(category, dict) and isinstance(category.get("name"), str):
+                    fields["category"] = ("category.name", category["name"])
+                for field, key in [
+                    ("budget", "budgetAmount"),
+                    ("hps", "estimateAmount"),
+                ]:
+                    raw = str(row.get(key))
+                    if re.fullmatch(r"[1-9][0-9]{0,17}", raw):
+                        fields[field] = (key, raw)
+            evidence = {"official_url": f"Daftar · {home}"}
+            values, _ = _values(fields, "Pengumuman", evidence)
+            if not values.get("title"):
+                continue
+            values.setdefault("source_status", "")
+            item = TenderData(
+                **values,
+                official_url=home,
+                detail_status="unavailable",
+                evidence=evidence,
+            )
+            key = item.title.casefold(), item.organizer, item.published_at
+            items[key] = item
+            details[key] = row
+        if not rows or last == number:
+            break
+    if items:
+        for key, item in list(items.items())[:30]:
+            if monotonic() >= deadline:
+                break
+            try:
+                _enrich(item, details[key], home, fetch, deadline)
+            except (FetchError, ValueError, RuntimeError, RecursionError):
+                continue
+        return CheckResult(
+            status="partial",
+            items=list(items.values()),
+            pages=pages,
+            list_url=home,
+            reason="Pengumuman terbaru terbaca. Detail dan arsip belum diperiksa seluruhnya.",
+        )
+    return None

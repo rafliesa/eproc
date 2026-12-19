@@ -1,13 +1,18 @@
 """Run one source check. All connections share the same scope and resource budget."""
 
-from collections.abc import Sequence
+import json
+import logging
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
+from datetime import datetime
 from time import monotonic, sleep
 from typing import Literal
-from urllib.parse import urldefrag
+from urllib.parse import urldefrag, urlsplit
+from zoneinfo import ZoneInfo
 
 from app.modules.portal_access import PortalAccess
 from app.modules.tender_types import CheckResult
+from app.scraping import feeds
 from app.scraping.browser import render_page
 from app.scraping.discovery import HTML_TYPES, discover
 from app.scraping.http_types import Document, FetchError
@@ -15,10 +20,13 @@ from app.scraping.rules import RuleCandidate
 from app.scraping.table import _access_required, _document, _verification_required
 from app.scraping.transport import SafeFetcher
 
-MAX_REQUESTS = 100
+MAX_REQUESTS = 220
+logger = logging.getLogger(__name__)
 MAX_BYTES = 32 * 1024 * 1024
-MAX_SECONDS = 90
+MAX_SECONDS = 180
 MIN_INTERVAL = 0.35
+# A browser loads a page's own files in parallel. Keep them closer together.
+RESOURCE_INTERVAL = 0.05
 
 
 def _lock(doc: Document) -> Literal["login", "verification", "denied"] | None:
@@ -34,6 +42,9 @@ def _lock(doc: Document) -> Literal["login", "verification", "denied"] | None:
 
 class CrawlSession:
     def __init__(self, url: str, access: PortalAccess | None = None):
+        self.origin = urlsplit(url).netloc
+        self.list_rejected = False
+        self.public_result: CheckResult | None = None
         self.client = SafeFetcher(url)
         self.access = access
         self.remaining = MAX_REQUESTS
@@ -67,10 +78,122 @@ class CrawlSession:
             self.access = None
         return doc or private
 
+    def close(self) -> None:
+        if close := getattr(self.client, "close", None):
+            close()
+
     def _cookie(self) -> str | None:
         return self.access.cookie() if self.access else None
 
+    def resource(
+        self, method: str, url: str, body: bytes | None, headers: Mapping[str, str]
+    ) -> Document:
+        """Serve a rendered page. Vendor sessions stay limited to same-host reads."""
+        load = getattr(self.client, "resource", None)
+        if self.access is not None or load is None:
+            if method != "GET":
+                raise FetchError("method_not_allowed")
+            return self.fetch(url)
+        self.client.check_resource(method, url)
+        if (
+            self.initial
+            and self.initial.url == feeds.PELINDO
+            and not self.initial.authenticated
+            and method == "GET"
+            and url.startswith(feeds.PELINDO_API + "?pageNumber=1&pageSize=10&tahun=")
+        ):
+            enlarged = url.replace("&pageSize=10&", "&pageSize=50&")
+            try:
+                response = self._send(
+                    lambda: load(method, enlarged, body, headers), RESOURCE_INTERVAL
+                )
+                self.public_result = feeds.pelindo_result(response)
+                if self.public_result:
+                    return response
+            except FetchError:
+                pass
+        if (
+            method == "POST"
+            and url == "https://www.ungm.org/Public/Notice/Search"
+            and body
+        ):
+            # The site accepts its native page size. Keep page one on any later failure.
+            try:
+                query = json.loads(body)
+            except (ValueError, RecursionError):
+                query = None
+            if (
+                isinstance(query, dict)
+                and query.get("PageIndex") == 0
+                and query.get("PageSize") == 15
+            ):
+                first = self._send(
+                    lambda: load(method, url, body, headers), RESOURCE_INTERVAL
+                )
+                selector = ".notice-table[data-noticeid]"
+                if (
+                    first.status != 200
+                    or first.content_type != "text/html"
+                    or first.authenticated
+                ):
+                    return first
+                first_ids = {
+                    a.attributes["data-noticeid"]
+                    for a in _document(first.text).css(selector)
+                }
+                if len(first_ids) != 15:
+                    return first
+                next_body = json.dumps(
+                    {**query, "PageIndex": 1}, separators=(",", ":")
+                ).encode()
+                try:
+                    second = self._send(
+                        lambda: load(method, url, next_body, headers), MIN_INTERVAL
+                    )
+                except FetchError:
+                    return first
+                if (
+                    second.status != 200
+                    or second.content_type != "text/html"
+                    or second.authenticated
+                ):
+                    return first
+                extra = [
+                    a.html
+                    for a in _document(second.text).css(selector)
+                    if a.attributes["data-noticeid"] not in first_ids
+                ]
+                return replace(first, body=first.body + "".join(extra[:15]).encode())
+        try:
+            doc = self._send(
+                lambda: load(method, url, body, headers), RESOURCE_INTERVAL
+            )
+            if url == "https://promiseterbuka.ut.ac.id/api/sidapet" and (
+                doc.status in (401, 403)
+                or b"<title>request rejected</title>" in doc.body[:512].lower()
+            ):
+                self.list_rejected = True
+            return doc
+        except FetchError as exc:
+            target = urlsplit(url)
+            if (
+                str(exc) == "network_failed"
+                and method == "GET"
+                and target.scheme == "https"
+                and target.netloc == self.origin
+                and target.path.startswith("/_next/static/chunks/")
+                and target.path.endswith(".js")
+            ):
+                return self._get(url)
+            raise
+
     def _get(self, url: str, cookie: str | None = None) -> Document:
+        return self._send(
+            lambda: self.client(url, cookie) if cookie else self.client(url),
+            MIN_INTERVAL,
+        )
+
+    def _send(self, load: Callable[[], Document], interval: float) -> Document:
         now = monotonic()
         if (
             self.remaining <= 0
@@ -81,8 +204,8 @@ class CrawlSession:
         if self.next_request > now:
             sleep(self.next_request - now)
         self.remaining -= 1
-        self.next_request = monotonic() + MIN_INTERVAL
-        doc = self.client(url, cookie) if cookie else self.client(url)
+        self.next_request = monotonic() + interval
+        doc = load()
         self.bytes_left -= len(doc.body)
         if self.bytes_left < 0:
             raise FetchError("size_limit")
@@ -94,14 +217,84 @@ def check_portal(
     access: PortalAccess | None = None,
     rules: Sequence[RuleCandidate] = (),
 ) -> CheckResult:
+    # The vendor portal publishes the public list under “Pengumuman Tender”.
+    # Never forward the original host's session or learned rules to another host.
+    if url == "https://www.antam.com/id/e-procurement" and access is None:
+        url = "https://eproc.antam.com/escmextranet/eprocannounce.aspx"
+        rules = ()
     try:
         session = CrawlSession(url, access)
-        session.initial = session.fetch(url)
+    except FetchError:
+        return CheckResult(status="failed", items=[], reason="URL portal tidak valid.")
+    try:
+        result = _check(session, url, rules)
+        if (
+            url == "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+            and access is None
+            and result.status == "failed"
+            and not result.items
+            and (session.initial is None or session.initial.status == 200)
+        ):
+            # The bank links to an independent annual archive on each detail page.
+            year = datetime.now(ZoneInfo("Asia/Jakarta")).year
+            archive = f"{url}/archive/{year}"
+            alternative = discover(archive, session.fetch)
+            if alternative.items:
+                result = alternative.model_copy(
+                    update={
+                        "status": "partial",
+                        "reason": f"Daftar utama tidak tersedia. Hanya arsip resmi tahun {year} yang diperiksa.",
+                    }
+                )
+        logger.info(
+            "Portal %s: HTTP %s, hasil %s, paket %d.",
+            urlsplit(url).hostname,
+            session.initial.status if session.initial else "-",
+            result.status,
+            len(result.items),
+        )
+        return result
+    finally:
+        session.close()
+
+
+def _check(
+    session: CrawlSession, url: str, rules: Sequence[RuleCandidate]
+) -> CheckResult:
+    try:
+        try:
+            session.initial = session.fetch(url)
+        except FetchError as error:
+            if session.access or str(error) not in {
+                "fetch_timeout",
+                "network_failed",
+                "dns_failed",
+                "http_502",
+                "http_503",
+                "http_504",
+            }:
+                raise
+            if str(error) == "dns_failed" or str(error).startswith("http_5"):
+                sleep(2)
+            session.initial = session.fetch(url)
     except FetchError as exc:
+        if str(exc) == "verification_required":
+            return CheckResult(
+                status="access_required",
+                items=[],
+                reason="Firewall portal meminta verifikasi browser.",
+            )
         reasons = {
             "unsafe_address": "Tujuan koneksi tidak diizinkan.",
             "outside_source": "Pengalihan di luar cakupan portal.",
+            "invalid_redirect": "Pengalihan portal tidak valid atau berulang.",
             "fetch_timeout": "Portal melewati batas waktu.",
+            "dns_failed": "DNS portal tidak dapat diakses.",
+            "network_failed": "Koneksi portal terputus.",
+            "http_status": "Server portal mengembalikan status HTTP yang tidak didukung.",
+            "http_502": "Server perantara portal bermasalah (HTTP 502).",
+            "http_503": "Layanan portal sementara tidak tersedia (HTTP 503).",
+            "http_504": "Server perantara portal melewati batas waktu (HTTP 504).",
             "response_too_large": "Ukuran halaman melebihi batas.",
         }
         return CheckResult(
@@ -109,11 +302,95 @@ def check_portal(
             items=[],
             reason=reasons.get(str(exc), "Halaman awal portal tidak dapat diakses."),
         )
+    if (
+        session.access is None
+        and session.initial.status == 200
+        and not session.initial.authenticated
+    ):
+        if (
+            session.initial.url
+            in {feeds.ANCOL, feeds.ANCOL + "?AspxAutoDetectCookieSupport=1"}
+            and b"isReadOnly = 'True'" in session.initial.body
+            and (result := feeds.ancol_announcements(session.resource))
+        ):
+            return result
+        if session.initial.url == feeds.MRT and (
+            result := feeds.mrt_announcements(session.initial, session.resource)
+        ):
+            return result
+        if session.initial.url == feeds.NTB and (
+            result := feeds.ntb_announcements(session.resource)
+        ):
+            return result
+    if (
+        session.initial.url == feeds.KAI
+        and session.initial.status == 200
+        and session.access is None
+        and not session.initial.authenticated
+        and b"lelangTable" in session.initial.body
+    ):
+        if result := feeds.kai_announcements(session.resource):
+            return result
+    if (
+        session.initial.url in {feeds.PLN, feeds.VALE}
+        and session.initial.status == 200
+        and session.access is None
+    ):
+        if result := feeds.public_listing(session.initial.url, session.resource):
+            return result
+    if (
+        session.initial.url in feeds.ENDPOINTS
+        and session.initial.status == 200
+        and session.access is None
+    ):
+        if result := feeds.announcements(session.initial.url, session.fetch):
+            return result
+    if (
+        url == "https://eproc.antam.com/escmextranet/eprocannounce.aspx"
+        and session.initial.status == 200
+    ):
+        page = _document(session.initial.text)
+        if all(
+            (node := page.css_first(selector)) is not None
+            and node.text(strip=True).casefold() == "data tidak ada"
+            for selector in ("#lblPQEmpty", "#lblRegEmpty")
+        ):
+            return CheckResult(status="complete", pages=1, list_url=url, items=[])
+    if (
+        session.initial.url in feeds.CARD_PAGERS
+        and session.access is None
+        and session.initial.status == 200
+        and not session.initial.authenticated
+    ):
+        session.initial = feeds.expand_cards(session.initial, session.resource)
     # Discovery follows the effective location, including a same-host TLS upgrade.
     # The original URL stays on the Source record.
-    return discover(
+    result = discover(
         session.initial.url,
         session.fetch,
-        lambda target: render_page(target, session.fetch),
+        lambda target: render_page(target, session.fetch, session.resource),
         rules,
     )
+    if session.public_result and len(session.public_result.items) >= len(result.items):
+        return session.public_result
+    # When a Next.js chunk fails, the browser may never reach the data request.
+    # Confirm an explicit rejection before reporting an access restriction.
+    if (
+        url == "https://promiseterbuka.ut.ac.id/pengumuman"
+        and result.status == "failed"
+        and session.access is None
+        and not session.list_rejected
+    ):
+        try:
+            session.resource(
+                "GET", "https://promiseterbuka.ut.ac.id/api/sidapet", None, {}
+            )
+        except FetchError:
+            pass
+    if session.list_rejected and not result.items:
+        return CheckResult(
+            status="access_required",
+            items=[],
+            reason="Portal menolak permintaan data pengumuman.",
+        )
+    return result
