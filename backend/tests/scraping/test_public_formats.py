@@ -99,6 +99,42 @@ def test_large_list_rotates_detail_requests_without_reordering_results(monkeypat
     assert [i.title for i in result.items] == [f"Paket {i}" for i in range(100)]
 
 
+def test_stored_details_are_skipped_until_their_refresh_turn(monkeypatch):
+    from app.scraping import table
+
+    monkeypatch.setattr(table, "time", lambda: 6 * 3600)
+    home = "https://siepbj.unp.ac.id/site/home"
+    html = (
+        "<table><tr><th>Kode</th><th>Nama Paket</th></tr>"
+        + "".join(
+            f'<tr><td>{i}</td><td><a href="/detail/{i}">Paket {i}</a></td></tr>'
+            for i in range(40)
+        )
+        + "</table>"
+    )
+    calls = []
+
+    def fetch(url):
+        if url == home:
+            return Document(url, html.encode(), "text/html")
+        calls.append(int(url.split("/")[-1]))
+        return Document(url, b"<dl><dt>Lokasi</dt><dd>Padang</dd></dl>", "text/html")
+
+    known = {f"https://siepbj.unp.ac.id/detail/{i}": "available" for i in range(30)}
+    result = discover(home, fetch, known=known)
+    # Leading rows stay fresh and unread rows come before any refresh.
+    assert calls[:15] == [0, 1, 2, 3, 4, *range(30, 40)]
+    assert 0 < len(calls[15:]) < 25
+    assert [item.title for item in result.items] == [f"Paket {i}" for i in range(40)]
+    assert result.status == "complete"
+
+    known["https://siepbj.unp.ac.id/detail/7"] = "access_required"
+    monkeypatch.setattr(table, "REFRESH_CYCLES", 10**9)
+    result = discover(home, fetch, known=known)
+    assert result.status == "partial"
+    assert result.items[7].detail_status == "access_required"
+
+
 def test_pal_jaya_disregards_old_controls_only_after_all_rows_match():
     url = "https://eproc.paljaya.com/main/index/tender"
 

@@ -6,6 +6,7 @@ from urllib.parse import unquote_plus, urlsplit, urlunsplit
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import Numeric, cast, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 
 from app.api.tender_schemas import (
@@ -72,6 +73,12 @@ def _merge_data(previous: TenderData | None, observed: TenderData) -> TenderData
         ).items()
         if not isinstance(value, str) or value.strip()
     }
+    # The stored fields still come from the detail that an earlier check could read.
+    if (
+        observed.detail_status == "unavailable"
+        and previous.detail_status == "available"
+    ):
+        confirmed.pop("detail_status")
     # An inaccessible attachment must not erase a previously readable copy.
     prior = {(link.kind, link.url): link for link in previous.links}
     for link in observed.links:
@@ -274,6 +281,28 @@ def record_check(
         session.add(TenderObservation(tender_id=tender_id, check_id=check.id))
     session.flush()
     return check
+
+
+def stored_details(session: Session, source_id: str, now: datetime) -> dict[str, str]:
+    """Map detail URLs to a settled outcome, leaving out tenders that may still change."""
+    versions = session.execute(
+        select(TenderVersion.payload)
+        .join(Tender, Tender.id == TenderVersion.tender_id)
+        .where(Tender.source_id == source_id, Tender.is_sample.is_(False))
+        .ext(distinct_on(TenderVersion.tender_id))
+        .order_by(TenderVersion.tender_id, TenderVersion.observed_at.desc())
+    ).scalars()
+    found = defaultdict(set)
+    for payload in versions:
+        data = TenderData.model_validate(payload)
+        state, _ = registration_state(data, now)
+        active = state in {"open", "upcoming"}
+        found[data.official_url].add(None if active else data.detail_status)
+    return {
+        url: status
+        for url, (status, *others) in found.items()
+        if not others and status in {"available", "access_required"}
+    }
 
 
 def _latest_versions():

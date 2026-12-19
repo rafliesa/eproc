@@ -1,16 +1,21 @@
 """Read static, public tender tables and their detail pages."""
 
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from datetime import UTC, date, datetime, timedelta, timezone
 from time import time
 from urllib.parse import urljoin, urlsplit
+from zlib import crc32
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from app.modules.sources import validate_url
 from app.modules.tender_types import CheckResult, TenderData
 
+CYCLE_SECONDS = 6 * 3600
+LEADING_DETAILS = 5
+# A stored detail is read again about every two days.
+REFRESH_CYCLES = 8
 LABELS = {
     "code": (
         "kode",
@@ -379,6 +384,35 @@ def _detail_fields(document: LexborHTMLParser) -> dict[str, tuple[str, str]]:
     return fields
 
 
+def plan_details(
+    urls: Sequence[str | None],
+    known: Mapping[str, str],
+    leading: int = LEADING_DETAILS,
+) -> tuple[list[int], dict[int, str]]:
+    """Choose which rows to open now and which keep the status of a stored detail.
+
+    Leading rows stay fresh. Unread rows come next, so a limited budget adds up over
+    several checks. Every stored detail is read again once per refresh round.
+    """
+    cycle = int(time() // CYCLE_SECONDS)
+    first = min(leading, len(urls))
+    unread, refresh, kept = [], [], {}
+    for index in range(first, len(urls)):
+        url = urls[index]
+        if url is None or url not in known:
+            unread.append(index)
+        elif (crc32(url.encode()) - cycle) % REFRESH_CYCLES:
+            kept[index] = known[url]
+        else:
+            refresh.append(index)
+    if len(unread) > 75:
+        # Rows that always fail must not starve the ones behind them.
+        windows = (len(unread) + 19) // 20
+        start = 20 * (cycle % windows)
+        unread = unread[start:] + unread[:start]
+    return [*range(first), *unread, *refresh], kept
+
+
 def _read_detail(
     url: str, load_detail: Callable[[str], str], values: dict, evidence: dict[str, str]
 ) -> bool:
@@ -410,7 +444,11 @@ def _read_detail(
 
 
 def parse_table(
-    html: str, list_url: str, load_detail: Callable[[str], str]
+    html: str,
+    list_url: str,
+    load_detail: Callable[[str], str],
+    plan: Callable[[Sequence[str | None]], tuple[list[int], dict[int, str]]]
+    | None = None,
 ) -> CheckResult:
     """Check a known list page using a caller-provided same-origin detail loader."""
     try:
@@ -480,18 +518,13 @@ def parse_table(
         pending.append((detail_url, values, evidence))
         incomplete |= malformed
 
-    # Keep the leading rows fresh, then rotate the older detail requests each
-    # six-hour cycle. Exhausting a network budget must not starve the same rows.
-    ordered = pending
-    if len(pending) > 80 and urlsplit(list_url).hostname in {
-        "dpt.um.ac.id",
-        "epbj-sinanda.unj.ac.id",
-        "siepbj.unp.ac.id",
-    }:
-        windows = (len(pending) - 5 + 19) // 20
-        start = 5 + 20 * (int(time() // 21600) % windows)
-        ordered = pending[:5] + pending[start:] + pending[5:start]
-    for detail_url, values, evidence in ordered:
+    urls = [detail_url for detail_url, _, _ in pending]
+    order, kept = plan(urls) if plan else plan_details(urls, {})
+    for index, status in kept.items():
+        pending[index][1]["detail_status"] = status
+        incomplete |= status != "available"
+    for index in order:
+        detail_url, values, evidence = pending[index]
         detail_complete = bool(
             detail_url and _read_detail(detail_url, load_detail, values, evidence)
         )

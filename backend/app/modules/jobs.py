@@ -11,7 +11,7 @@ from app.models import Source, SourceSchedule
 from app.modules.portal_access import open_access
 from app.modules.source_rules import load_rules, settle_rules
 from app.modules.tender_types import CheckResult
-from app.modules.tenders import record_check, utc_now
+from app.modules.tenders import record_check, stored_details, utc_now
 
 CHECK_INTERVAL = timedelta(hours=6)
 logger = logging.getLogger(__name__)
@@ -86,14 +86,23 @@ def _run_source(
             source = session.get(Source, source_id)
             url = source.url
             rules = load_rules(session, source_id)
+            known = stored_details(session, source_id, started_at)
             schedule.started_at = started_at
 
         try:
             options = {}
             if access := open_access(connection.engine, source_id, clock):
                 options["access"] = access
+                # A vendor session may open details that were locked before.
+                known = {
+                    link: status
+                    for link, status in known.items()
+                    if status != "access_required"
+                }
             if rules:
                 options["rules"] = rules
+            if known:
+                options["known"] = known
             result = check_portal(url, **options)
         except Exception:
             logger.warning("Pemeriksaan sumber %s gagal.", source_id)

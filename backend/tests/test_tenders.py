@@ -284,6 +284,44 @@ def test_partial_and_failed_checks_keep_values_and_keep_samples_isolated(
     assert sources[left]["is_sample"] is False
 
 
+def test_budget_limited_check_keeps_a_detail_that_was_already_read(
+    client, database, frozen_clock
+):
+    from app.modules.tenders import stored_details
+
+    sid = source(client, "a")
+    read = package(detail_status="available", location="Malang")
+    still_open = package(
+        code="B-18",
+        official_url="https://a.example.org/tenders/B-18",
+        detail_status="available",
+        registration_start="2026-12-07",
+        registration_end="2026-12-19",
+    )
+    locked = package(
+        code="C-19",
+        official_url="https://a.example.org/tenders/C-19",
+        detail_status="access_required",
+    )
+    check(database, sid, read, still_open, locked, minutes=-60)
+    check(
+        database,
+        sid,
+        read.model_copy(update={"detail_status": "unavailable", "location": None}),
+        minutes=-30,
+        status="partial",
+    )
+    rows = {row["code"]: row for row in client.get("/api/tenders").json()["items"]}
+    assert rows["A-17"]["detail_status"] == "available"
+    assert rows["A-17"]["location"] == "Malang"
+    with Session(database) as session:
+        # Open tenders are always read again because their schedule can still move.
+        assert stored_details(session, sid, NOW) == {
+            read.official_url: "available",
+            locked.official_url: "access_required",
+        }
+
+
 def test_portal_date_requires_explicit_precision_and_offset():
     assert package(registration_end="2026-12-17").registration_end == date(2026, 12, 17)
     offset_midnight = package(

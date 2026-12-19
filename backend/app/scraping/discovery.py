@@ -2,7 +2,7 @@
 
 import re
 from collections import deque
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from hashlib import sha256
@@ -23,6 +23,7 @@ from app.scraping.http_types import Document, FetchError
 from app.scraping.rules import RuleCandidate, SourceRule, make_sample
 from app.scraping.table import (
     DATE_FIELDS,
+    LEADING_DETAILS,
     DetailAccessRequired,
     _access_required,
     _detail_fields,
@@ -32,13 +33,14 @@ from app.scraping.table import (
     _text,
     _values,
     parse_table,
+    plan_details,
 )
 
 MAX_PAGES = 20
 MAX_ROUTE_DEPTH = 3
 MAX_ROUTE_LINKS = 8
-MAX_REQUESTS = 80
-MAX_SECONDS = 60
+MAX_REQUESTS = 180
+MAX_SECONDS = 150
 MAX_BYTES = 5 * 1024 * 1024
 MAX_LINKS = 8
 MAX_ARTICLES = 40
@@ -450,6 +452,19 @@ def _inline_list(page: LexborHTMLParser, url: str) -> list[TenderData]:
     return items
 
 
+def _listed(title: str, url: str, status: str, origin: str = "Daftar") -> TenderData:
+    return TenderData(
+        title=title,
+        source_status="",
+        official_url=url,
+        detail_status=status,
+        evidence={
+            "official_url": f"{origin} · {url}",
+            "title": f"Daftar · Judul: {title}",
+        },
+    )
+
+
 @dataclass
 class _Page:
     document: Document
@@ -464,8 +479,12 @@ class _Discovery:
         fetch: Callable[[str], Document],
         render: Callable[[str], Document] | None,
         rules: Sequence[RuleCandidate] = (),
+        known: Mapping[str, str] | None = None,
     ):
         self.rules = rules
+        # Details stored by earlier checks, by official URL.
+        self.known = known or {}
+        self.leading = LEADING_DETAILS
         self.rule: SourceRule | None = None
         self.rule_id: str | None = None
         self.rejected_rules: list[str] = []
@@ -473,15 +492,7 @@ class _Discovery:
         self.fetch = fetch
         self.render = render
         self.remaining = MAX_REQUESTS
-        # Leave time for later listing pages after processing scanned announcements.
-        scans = urlsplit(source).hostname in {
-            "phc.co.id",
-            "www.bankjatim.co.id",
-            "tamanmini.com",
-        }
-        self.deadline = monotonic() + (
-            135 if scans and (OCR_DATA / "ind.traineddata").is_file() else MAX_SECONDS
-        )
+        self.deadline = monotonic() + MAX_SECONDS
         self.cache: dict[tuple, Document] = {}
         self.attachment_cache: dict[tuple, Attachment] = {}
 
@@ -565,22 +576,26 @@ class _Discovery:
                 return f"<dl><dt>Uraian</dt><dd>{escape(description[1])}</dd></dl>"
         return document.text
 
+    def _plan(self, urls: Sequence[str | None]) -> tuple[list[int], dict[int, str]]:
+        order, kept = plan_details(urls, self.known, self.leading)
+        self.leading = max(0, self.leading - len(urls))
+        return order, kept
+
+    def _articles(self, cards: Sequence[tuple[str, str]]) -> list[TenderData]:
+        order, kept = self._plan([url for _, url in cards])
+        items = {
+            index: _listed(*cards[index], status) for index, status in kept.items()
+        }
+        items.update((index, self._article(*cards[index])) for index in order)
+        return [items[index] for index in range(len(cards))]
+
     def _article(
         self,
         title: str,
         url: str,
         detail: tuple[Document, LexborHTMLParser] | None = None,
     ) -> TenderData:
-        item = TenderData(
-            title=title,
-            source_status="",
-            official_url=url,
-            detail_status="unavailable",
-            evidence={
-                "official_url": f"{'Artikel' if detail else 'Daftar'} · {url}",
-                "title": f"Daftar · Judul: {title}",
-            },
-        )
+        item = _listed(title, url, "unavailable", "Artikel" if detail else "Daftar")
         try:
             document, page = detail or self._html(url)
         except DetailAccessRequired:
@@ -665,7 +680,9 @@ class _Discovery:
         rendered: bool = False,
     ) -> tuple[_Page, list[str]]:
         document, page = self._html(url, rendered=rendered)
-        result = parse_table(document.text, document.url, self._table_detail)
+        result = parse_table(
+            document.text, document.url, self._table_detail, self._plan
+        )
         if (
             rendered
             and document.url == "https://promiseterbuka.ut.ac.id/pengumuman"
@@ -746,9 +763,7 @@ class _Discovery:
                     )
                 )
             if not routes:
-                article_items = [
-                    self._article(title, target) for title, target in cards[:limit]
-                ]
+                article_items = self._articles(cards[:limit])
                 if document.url == "https://eproc.ui.ac.id/main/index/tender":
                     metadata = _ui_cards(page, document.url)
                     for item in article_items:
@@ -1234,10 +1249,11 @@ def discover(
     fetch: Callable[[str], Document],
     render: Callable[[str], Document] | None = None,
     rules: Sequence[RuleCandidate] = (),
+    known: Mapping[str, str] | None = None,
 ) -> CheckResult:
     """Check a public list using loaders that guard each network hop before access."""
     try:
         source = validate_url(source_url).original
     except ValueError:
         return CheckResult(status="failed", items=[], reason="URL sumber tidak valid.")
-    return _Discovery(source, fetch, render, rules).run(source)
+    return _Discovery(source, fetch, render, rules, known).run(source)

@@ -303,6 +303,7 @@ def check_portal(
     url: str,
     access: PortalAccess | None = None,
     rules: Sequence[RuleCandidate] = (),
+    known: Mapping[str, str] | None = None,
 ) -> CheckResult:
     # The vendor portal publishes the public list under “Pengumuman Tender”.
     # Never forward the original host's session or learned rules to another host.
@@ -314,7 +315,7 @@ def check_portal(
     except FetchError:
         return CheckResult(status="failed", items=[], reason="URL portal tidak valid.")
     try:
-        result = _check(session, url, rules)
+        result = _check(session, url, rules, known)
         if (
             url == feeds.IOM
             and access is None
@@ -332,7 +333,7 @@ def check_portal(
             # The bank links to an independent annual archive on each detail page.
             year = datetime.now(ZoneInfo("Asia/Jakarta")).year
             archive = f"{url}/archive/{year}"
-            alternative = discover(archive, session.fetch)
+            alternative = discover(archive, session.fetch, known=known)
             if alternative.items:
                 result = alternative.model_copy(
                     update={
@@ -353,7 +354,10 @@ def check_portal(
 
 
 def _check(
-    session: CrawlSession, url: str, rules: Sequence[RuleCandidate]
+    session: CrawlSession,
+    url: str,
+    rules: Sequence[RuleCandidate],
+    known: Mapping[str, str] | None = None,
 ) -> CheckResult:
     try:
         try:
@@ -464,6 +468,7 @@ def _check(
         session.fetch,
         lambda target: render_page(target, session.fetch, session.resource),
         rules,
+        known,
     )
     if session.public_result and len(session.public_result.items) >= len(result.items):
         return session.public_result
