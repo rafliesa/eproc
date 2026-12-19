@@ -395,8 +395,8 @@ def plan_details(
 ) -> tuple[list[int], dict[int, str]]:
     """Choose which rows to open now and which keep the status of a stored detail.
 
-    Leading rows stay fresh. Unread rows come next, so a limited budget adds up over
-    several checks. Every stored detail is read again once per refresh round.
+    Leading and unread rows come first. Reserve an early slot for due refreshes
+    so a large unread backlog cannot consume the entire request budget.
     """
     cycle = int(time() // CYCLE_SECONDS)
     first = min(leading, len(keys))
@@ -417,7 +417,10 @@ def plan_details(
         windows = (len(older) + step - 1) // step
         start = step * (cycle % windows)
         unread = newest + older[start:] + older[:start]
-    return [*range(first), *unread, *refresh], kept
+    if len(refresh) > 3:
+        offset = (cycle // REFRESH_CYCLES * 3) % len(refresh)
+        refresh = refresh[offset:] + refresh[:offset]
+    return [*range(first), *unread[:5], *refresh[:3], *unread[5:], *refresh[3:]], kept
 
 
 def _read_detail(

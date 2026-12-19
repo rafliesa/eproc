@@ -178,9 +178,9 @@ def test_stored_details_are_skipped_until_their_refresh_turn(monkeypatch):
 
     known = {f"https://siepbj.unp.ac.id/detail/{i}": "available" for i in range(30)}
     result = discover(home, fetch, known=known)
-    # Leading rows stay fresh and unread rows come before any refresh.
-    assert calls[:15] == [0, 1, 2, 3, 4, *range(30, 40)]
-    assert 0 < len(calls[15:]) < 25
+    assert calls[:10] == [0, 1, 2, 3, 4, *range(30, 35)]
+    assert any(5 <= index < 30 for index in calls[10:13])
+    assert [index for index in calls if index >= 30] == list(range(30, 40))
     assert [item.title for item in result.items] == [f"Paket {i}" for i in range(40)]
     assert result.status == "complete"
 
@@ -189,6 +189,37 @@ def test_stored_details_are_skipped_until_their_refresh_turn(monkeypatch):
     result = discover(home, fetch, known=known)
     assert result.status == "partial"
     assert result.items[7].detail_status == "access_required"
+
+
+def test_detail_update_is_seen_even_with_a_large_unread_backlog(monkeypatch):
+    from zlib import crc32
+
+    from app.scraping import table
+
+    home = "https://tenders.example.org/"
+    updated = home + "detail/85"
+    cycle = crc32(updated.encode()) % table.REFRESH_CYCLES
+    monkeypatch.setattr(table, "time", lambda: cycle * table.CYCLE_SECONDS)
+    rows = "".join(
+        f'<tr><td>{n}</td><td><a href="/detail/{n}">Paket {n}</a></td></tr>'
+        for n in range(100)
+    )
+    html = f"<table><tr><th>Kode</th><th>Nama Paket</th></tr>{rows}</table>"
+    remaining = 11
+
+    def load(url):
+        nonlocal remaining
+        remaining -= 1
+        if remaining < 0:
+            raise FetchError("request_limit")
+        location = "Bandung" if url == updated else "Jakarta"
+        return f"<dl><dt>Lokasi</dt><dd>{location}</dd></dl>"
+
+    result = table.parse_table(
+        html, home, load, lambda urls: table.plan_details(urls, {updated: "available"})
+    )
+    assert len(result.items) == 100 and result.status == "partial"
+    assert result.items[85].location == "Bandung"
 
 
 def test_pal_jaya_disregards_old_controls_only_after_all_rows_match():
