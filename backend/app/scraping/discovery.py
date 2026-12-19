@@ -60,9 +60,10 @@ HTML_TYPES = {"text/html", "application/xhtml+xml"}
 LIST_LINK = re.compile(
     r"\b(?:daftar\s+(?:lelang|tender|pengadaan|paket)|"
     r"(?:paket|pengumuman)\s+(?:lelang|tender|pengadaan)|"
-    r"procurement\s+opportunities)\b"
+    r"procurement\s+opportunities|(?:open|current|active)\s+tenders?|"
+    r"tender\s+(?:notices|opportunities|list))\b"
 )
-LIST_LABELS = {"pengadaan", "tender", "lelang", "procurement", "procurment"}
+LIST_LABELS = {"pengadaan", "tender", "tenders", "lelang", "procurement", "procurment"}
 TENDER = re.compile(
     r"\b(?:lelang|tender|pengadaan|procurement|procurment|pemilihan)\b", re.I
 )

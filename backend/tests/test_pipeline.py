@@ -7,6 +7,51 @@ from app.scraping import runner
 from app.scraping.http_types import Document, FetchError
 
 
+def test_added_portal_picks_up_new_rows_and_changes_after_layout_update(
+    database, client, monkeypatch
+):
+    home = "https://new-supplier.example.org/"
+    pages = {
+        home: '<a href="/opportunities">Open tenders</a>',
+        home
+        + "opportunities": "<table><tr><th>Tender ID</th><th>Tender title</th></tr>"
+        '<tr><td>T1</td><td><a href="/a">Laptop</a></td></tr></table>',
+        home + "a": "<dl><dt>Location</dt><dd>Jakarta</dd></dl>",
+    }
+
+    def fetch(url):
+        return Document(url, pages[url].encode(), "text/html")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda url: fetch)
+    monkeypatch.setattr(runner, "MIN_INTERVAL", 0)
+    registered = client.post("/api/sources", json={"url": home})
+    assert registered.status_code == 201
+    assert (
+        client.get("/api/sources").json()["items"][0]["coverage"]["status"] == "queued"
+    )
+    now = datetime.now(UTC)
+    assert run_one(database, runner.check_portal, lambda: now)
+    [first] = client.get("/api/tenders").json()["items"]
+    assert first["location"] == "Jakarta"
+
+    pages[home + "opportunities"] = (
+        "<table><tr><th>Nama Paket</th><th>Kode Paket</th></tr>"
+        '<tr><td><a href="/b">Printer</a></td><td>T2</td></tr>'
+        '<tr><td><a href="/a">Laptop</a></td><td>T1</td></tr></table>'
+    )
+    pages[home + "a"] = "<dl><dt>Lokasi</dt><dd>Bandung</dd></dl>"
+    pages[home + "b"] = "<dl><dt>Lokasi</dt><dd>Solo</dd></dl>"
+    later = now + timedelta(hours=7)
+    assert enqueue_due(database, later) == 1
+    assert run_one(database, runner.check_portal, lambda: later)
+    results = client.get("/api/tenders").json()["items"]
+    assert len(results) == 2
+    by_code = {item["code"]: item for item in results}
+    assert by_code["T1"]["id"] == first["id"]
+    assert by_code["T1"]["location"] == "Bandung"
+    assert by_code["T2"]["location"] == "Solo"
+
+
 def test_registered_news_url_becomes_searchable_and_survives_failure(
     database, client, monkeypatch
 ):
