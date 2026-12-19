@@ -93,6 +93,71 @@ def expand_cards(doc: Document, resource: Callable) -> Document:
 
 
 PLN = "https://eproc.pln.co.id/portal/homepage"
+IOM = "https://indonesia.iom.int/id/pengadaan"
+IOM_UNGM = "https://www.ungm.org/Public/Notice?agencyEnglishAbbreviation=IOM"
+
+
+def iom_rows(doc: Document, active: bool) -> list[TenderData]:
+    if doc.status != 200 or doc.authenticated or doc.content_type != "text/html":
+        return []
+    items = []
+    for row in _document(doc.text).css(".notice-table[data-noticeid]")[:30]:
+        cells = row.css(".tableCell")
+        agency = row.css_first(".resultAgency")
+        title = row.css_first(".resultTitle .ungm-title")
+        link = row.css_first(".resultTitle a[href]")
+        deadline = row.css_first(".deadline")
+        if (
+            len(cells) < 7
+            or _text(cells[-1]) != "Indonesia"
+            or not agency
+            or _text(agency) != "IOM"
+            or not title
+            or not _text(title)
+            or not link
+            or not deadline
+        ):
+            continue
+        path = link.attributes["href"]
+        if (
+            not re.fullmatch(r"/Public/Notice/[0-9]+", path)
+            or path.rsplit("/", 1)[1] != row.attributes["data-noticeid"]
+        ):
+            continue
+        url = urljoin(IOM_UNGM, path)
+        end = re.match(
+            r"\d{1,2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2} \(GMT [+-]?\d{1,2}\.\d{2}\)",
+            _text(deadline),
+        )
+        evidence = {
+            "official_url": f"UNGM · {url}",
+            "title": _text(title),
+            "location": "Indonesia",
+            "organizer": "IOM",
+        }
+        fields = {
+            "published_at": ("Published", _text(cells[-5])),
+            "method": ("Type", _text(cells[-3])),
+            "code": ("Reference", _text(cells[-2])),
+        }
+        if end:
+            fields["description"] = ("Deadline", f"Tenggat UNGM: {end.group()}")
+        values, _ = _values(fields, "UNGM", evidence)
+        items.append(
+            TenderData(
+                **values,
+                title=_text(title),
+                official_url=url,
+                organizer="IOM",
+                location="Indonesia",
+                source_status="Active" if active else "Closed",
+                detail_status="unavailable",
+                evidence=evidence,
+            )
+        )
+    return items
+
+
 KAI = "https://rapid.kai.id/kai/portal.promise#lelangTable"
 MRT = "https://eproc.jakartamrt.co.id/announcement"
 NTB = "https://www.bankntbsyariah.co.id/posts?slug=lelang-pengadaan&page=Lelang%20Pengadaan"

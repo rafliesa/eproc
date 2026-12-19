@@ -37,6 +37,54 @@ def test_ungm_requests_extra_rows_to_detect_truncated_results(monkeypatch):
     assert result.text.count("data-noticeid") == 30
 
 
+def test_iom_fallback_uses_new_session_and_filters_country_and_agency(monkeypatch):
+    import json
+
+    from app.scraping import feeds
+
+    calls = []
+
+    class Public:
+        def __init__(self, url):
+            calls.append(url)
+
+        def __call__(self, url):
+            return Document(url, b"", "text/html", 403 if url == feeds.IOM else 200)
+
+        def check_resource(self, *args):
+            pass
+
+        def resource(self, method, url, body, headers):
+            q = json.loads(body)
+            assert q["Countries"] == [2387] and q["Agencies"] == [2795]
+            html = "".join(
+                f'<div class="notice-table" data-noticeid="{n}"><div class="tableCell resultTitle"><a href="/Public/Notice/{n}"><span class="ungm-title">Medical supplies</span></a></div><div class="tableCell deadline">04-Nov-2026 18:00 (GMT 7.00)</div><div class="tableCell">20-Oct-2026</div><div class="tableCell resultAgency">{agency}</div><div class="tableCell">RFQ</div><div class="tableCell">1234</div><div class="tableCell">{country}</div></div>'
+                for n, agency, country in [
+                    (11, "IOM", "Indonesia"),
+                    (12, "IOM", "Uganda"),
+                    (13, "WHO", "Indonesia"),
+                ]
+            )
+            return Document(url, b"" if q["IsActive"] else html.encode(), "text/html")
+
+    def render(url, fetch, resource):
+        return resource(
+            "POST",
+            "https://www.ungm.org/Public/Notice/Search",
+            b'{"Agencies":[2795],"PageIndex":0,"PageSize":15,"IsActive":true}',
+            {},
+        )
+
+    monkeypatch.setattr(runner, "SafeFetcher", Public)
+    monkeypatch.setattr(runner, "render_page", render)
+    result = runner.check_portal(feeds.IOM)
+    assert calls == [feeds.IOM, feeds.IOM_UNGM]
+    assert result.status == "partial" and len(result.items) == 1
+    assert result.items[0].source_status == "Closed" and result.items[
+        0
+    ].official_url.endswith("/11")
+
+
 def test_ut_rejected_api_prevents_false_empty(monkeypatch):
     class Public:
         def check_resource(self, method, url):

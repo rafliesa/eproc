@@ -235,6 +235,70 @@ class CrawlSession:
         return doc
 
 
+def _iom_alternative() -> CheckResult | None:
+    # Use UNGM's own anonymous browser session for both public search tabs.
+    session = CrawlSession(feeds.IOM_UNGM)
+    items = {}
+    pages = 0
+
+    def resource(method, url, body, headers):
+        nonlocal pages
+        if (
+            method != "POST"
+            or url != "https://www.ungm.org/Public/Notice/Search"
+            or not body
+        ):
+            return session.resource(method, url, body, headers)
+        try:
+            query = json.loads(body)
+        except (ValueError, RecursionError):
+            raise FetchError("invalid_response") from None
+        if (
+            not isinstance(query, dict)
+            or query.get("Agencies") != [2795]
+            or query.get("PageIndex") != 0
+        ):
+            raise FetchError("invalid_response")
+        query["Countries"] = [2387]
+        first = session.resource(method, url, json.dumps(query).encode(), headers)
+        for item in feeds.iom_rows(first, True):
+            items[item.official_url] = item
+        if first.status != 200 or first.authenticated:
+            return first
+        pages += 1
+        since = f"01-Jan-{datetime.now(ZoneInfo('Asia/Jakarta')).year - 1}"
+        query.update(
+            IsActive=False, PublishedFrom=since, DeadlineFrom=since, SortAscending=False
+        )
+        try:
+            archive = session.resource(method, url, json.dumps(query).encode(), headers)
+            if archive.status == 200:
+                pages += 1
+            for item in feeds.iom_rows(archive, False):
+                items.setdefault(item.official_url, item)
+        except FetchError:
+            pass
+        return first
+
+    try:
+        session.initial = session.fetch(feeds.IOM_UNGM)
+        if session.initial.status == 200 and not _lock(session.initial):
+            render_page(feeds.IOM_UNGM, session.fetch, resource)
+    except FetchError:
+        pass
+    finally:
+        session.close()
+    if items:
+        return CheckResult(
+            status="partial",
+            items=list(items.values()),
+            pages=pages,
+            list_url=feeds.IOM_UNGM,
+            reason="Situs IOM Indonesia tidak terbaca. Hanya pengumuman IOM untuk Indonesia di UNGM yang terverifikasi.",
+        )
+    return None
+
+
 def check_portal(
     url: str,
     access: PortalAccess | None = None,
@@ -251,6 +315,13 @@ def check_portal(
         return CheckResult(status="failed", items=[], reason="URL portal tidak valid.")
     try:
         result = _check(session, url, rules)
+        if (
+            url == feeds.IOM
+            and access is None
+            and not result.items
+            and result.status in {"failed", "access_required"}
+        ):
+            result = _iom_alternative() or result
         if (
             url == "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
             and access is None
