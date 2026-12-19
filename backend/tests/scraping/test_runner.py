@@ -299,6 +299,8 @@ def test_kai_uses_public_paging_and_separate_codes_for_matching_titles():
             "ntglAwl": 1797354000000,
             "inisialisasi": {"pnoP": f"P{offset}", "pket": "Pengadaan untuk stasiun"},
         }
+        if offset:
+            row["inisialisasi"].update(prksNo="RKS/12/T/2026", phps="1234567.00")
         return Document(
             url,
             json.dumps({"iTotalDisplayRecords": 2, "aaData": [row]}).encode(),
@@ -309,6 +311,9 @@ def test_kai_uses_public_paging_and_separate_codes_for_matching_titles():
     assert result.pages == 2 and result.status == "partial"
     assert [i.code for i in result.items] == ["P0", "P1"]
     assert result.items[0].description == "Pengadaan untuk stasiun"
+    assert "RKS/12/T/2026" in result.items[1].description
+    assert "HPS: 1234567.00" in result.items[1].description
+    assert result.items[1].hps is None  # The response does not specify a currency.
 
 
 def test_bank_jatim_public_archive_after_empty_front_page(monkeypatch):

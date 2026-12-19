@@ -506,6 +506,22 @@ def kai_announcements(resource: Callable) -> CheckResult | None:
                 value = source.get(key)
                 if isinstance(value, str) and value.strip():
                     fields[name] = (key, value.strip()[:12000])
+            details = []
+            rks = info.get("prksNo")
+            if isinstance(rks, str) and rks.strip() not in {"", "-"}:
+                details.append(f"Nomor RKS: {rks.strip()[:240]}")
+            # Keep the original decimal notation; the feed omits the currency.
+            estimate = info.get("phps")
+            if isinstance(estimate, str) and re.fullmatch(
+                r"[1-9]\d{0,17}(?:\.\d{1,2})?", estimate
+            ):
+                details.append(f"HPS: {estimate} (mata uang tidak dicantumkan)")
+            if details:
+                details.append(fields.get("description", ("", ""))[1])
+                fields["description"] = (
+                    "RKS / HPS / Keterangan",
+                    "\n".join(details).strip()[:12000],
+                )
             stamp = row.get("ntglAwl")
             if type(stamp) is int and 946684800000 <= stamp < 4102444800000:
                 fields["published_at"] = (
