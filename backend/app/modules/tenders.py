@@ -334,14 +334,22 @@ def _stored_payloads(session: Session, source_id: str):
 
 
 def stored_bank_pdfs(session: Session, source_id: str) -> dict[str, str]:
-    """Reuse only public document links observed on the bank's own articles."""
+    """Find unread public PDFs observed on the bank's own articles."""
     pdfs = {}
     for payload in _stored_payloads(session, source_id):
         data = TenderData.model_validate(payload)
-        if data.restricted or not data.official_url.startswith(BANK_JATIM + "/"):
+        if (
+            data.restricted
+            or data.detail_status == "access_required"
+            or not data.official_url.startswith(BANK_JATIM + "/")
+        ):
             continue
         for link in data.links:
-            if link.kind == "attachment" and is_bank_jatim_pdf(link.url):
+            if (
+                link.kind == "attachment"
+                and not link.text
+                and is_bank_jatim_pdf(link.url)
+            ):
                 pdfs[data.official_url] = link.url
                 break
     return pdfs

@@ -629,6 +629,42 @@ def test_bank_jatim_uses_stored_pdf_only_when_public_article_is_blank(monkeypatc
     assert pdf not in opened and all(url.startswith(home) for url in opened)
 
 
+def test_bank_jatim_prioritizes_unread_public_pdfs_in_a_bounded_batch(monkeypatch):
+    from app.scraping import discovery, table
+
+    home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+    articles = [f"{home}/paket-{n}" for n in range(16)]
+    pdfs = {
+        url: f"https://www.bankjatim.co.id/files/pengumuman/paket-{n}.pdf"
+        for n, url in enumerate(articles[5:], 5)
+    }
+    markup = "".join(
+        f'<a href="{url}">Pengadaan perangkat kantor {n}</a>'
+        for n, url in enumerate(articles)
+    ).encode()
+    calls = []
+    monkeypatch.setattr(table, "time", lambda: 0)
+    monkeypatch.setattr(
+        discovery, "_pdf_text", lambda *_: ("Isi pengumuman tender", True)
+    )
+
+    def fetch(url):
+        calls.append(url)
+        if url == home:
+            return Document(url, markup, "text/html")
+        if url in pdfs.values():
+            return Document(url, b"%PDF-test", "application/pdf")
+        raise FetchError("fetch_timeout")
+
+    result = runner.discover(home, fetch, bank_pdfs=pdfs)
+    assert calls[1:9] == list(pdfs.values())[:8]
+    assert calls[9:14] == articles[:5]
+    assert [
+        item.official_url for item in result.items if item.detail_status == "available"
+    ] == articles[5:13]
+    assert len(result.items) == 16 and result.status == "partial"
+
+
 def test_bank_jatim_rotates_unread_details_even_when_budget_is_small(monkeypatch):
     from app.scraping import table
 

@@ -52,6 +52,7 @@ MAX_LINKS = 8
 MAX_ARTICLES = 40
 # Details accumulate over several checks, so list more cards than one check can open.
 MAX_CARDS = 980
+BANK_PDF_BATCH = 8
 MAX_PDF_PAGES = 15
 MAX_TEXT = 12_000
 OCR_DATA = Path.home() / ".local/share/eproc/tessdata"
@@ -602,11 +603,26 @@ class _Discovery:
         return order, kept
 
     def _articles(self, cards: Sequence[tuple[str, str]]) -> list[TenderData]:
+        leading = self.leading
         order, kept = self._plan([tender_key(url, title, None) for title, url in cards])
         items = {
             index: _listed(*cards[index], status) for index, status in kept.items()
         }
-        items.update((index, self._article(*cards[index])) for index in order)
+        pending = (
+            (index, self.bank_pdfs[cards[index][1]])
+            for index in order
+            if index >= leading
+            and cards[index][1].startswith(BANK_JATIM + "/")
+            and is_bank_jatim_pdf(self.bank_pdfs.get(cards[index][1], ""))
+        )
+        for index, link in islice(pending, BANK_PDF_BATCH):
+            item = _listed(*cards[index], "unavailable")
+            self._bank_pdf_detail(item, link)
+            if item.description:
+                items[index] = item
+        for index in order:
+            if index not in items:
+                items[index] = self._article(*cards[index])
         return [items[index] for index in range(len(cards))]
 
     def _article(
@@ -632,10 +648,7 @@ class _Discovery:
             and (link := self.bank_pdfs.get(url))
             and is_bank_jatim_pdf(link)
         ):
-            text, complete = self._bank_pdf(item, link)
-            item.description = text
-            if text and complete:
-                item.detail_status = "available"
+            self._bank_pdf_detail(item, link)
             return item
 
         values, malformed = _values(
@@ -719,6 +732,12 @@ class _Discovery:
         if text:
             item.evidence["description"] = f"PDF · {text[:180]}"
         return text, complete
+
+    def _bank_pdf_detail(self, item: TenderData, link: str) -> None:
+        text, complete = self._bank_pdf(item, link)
+        item.description = text
+        if text and complete:
+            item.detail_status = "available"
 
     def _page(
         self,
