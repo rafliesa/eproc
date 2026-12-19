@@ -62,6 +62,7 @@ LABELS = {
         "batas pendaftaran",
         "batas akhir pendaftaran",
         "penutupan pendaftaran",
+        "terakhir pendaftaran",
     ),
     "offer_end": ("batas penawaran", "akhir penawaran", "batas pemasukan penawaran"),
     "published_at": ("tanggal pengumuman", "tanggal publikasi", "tanggal tayang"),

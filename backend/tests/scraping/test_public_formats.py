@@ -99,6 +99,14 @@ def test_large_list_rotates_detail_requests_without_reordering_results(monkeypat
     assert [i.title for i in result.items] == [f"Paket {i}" for i in range(100)]
 
 
+def test_uns_last_registration_date_is_read():
+    home = "https://quotation.integrasi.uns.ac.id/"
+    html = f"""<table><tr><th>No</th><th>Nama Paket</th><th>HPS</th><th>Terakhir Pendaftaran</th><th>Status</th></tr>
+    <tr><td>1</td><td><a href="{home}riwayat/list/eyJpdiI6abc">Pengadaan Aset</a></td><td>953.900.000</td><td>15 Okt 2026</td><td>Proses</td></tr></table>"""
+    result = discover(home, lambda url: Document(url, html.encode(), "text/html"))
+    assert str(result.items[0].registration_end) == "2026-10-15"
+
+
 def test_stored_details_are_skipped_until_their_refresh_turn(monkeypatch):
     from app.scraping import table
 
