@@ -18,7 +18,7 @@ import pymupdf
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from app.modules.sources import validate_url
-from app.modules.tender_links import tender_key
+from app.modules.tender_links import BANK_JATIM, bank_jatim_download_caption, tender_key
 from app.modules.tender_types import CheckResult, PageSample, PortalLink, TenderData
 from app.scraping.http_types import Document, FetchError
 from app.scraping.rules import RuleCandidate, SourceRule, make_sample
@@ -49,7 +49,6 @@ MAX_ARTICLES = 40
 MAX_CARDS = 980
 MAX_PDF_PAGES = 15
 MAX_TEXT = 12_000
-BANK_JATIM = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
 OCR_DATA = Path.home() / ".local/share/eproc/tessdata"
 HTML_TYPES = {"text/html", "application/xhtml+xml"}
 LIST_LINK = re.compile(
@@ -622,18 +621,31 @@ class _Discovery:
             _article_fields(page, document.url, title), "Artikel", item.evidence
         )
         values.pop("title", None)
-        if not values.get("description") and document.url.startswith(BANK_JATIM + "/"):
-            frame = page.css_first('iframe[src*="/files/pengumuman/"]')
-            if (
-                frame
-                and (link := _link(document.url, frame.attributes["src"]))
-                and urlsplit(link).path.lower().endswith(".pdf")
+        bank_article = document.url.startswith(BANK_JATIM + "/")
+        if bank_jatim_download_caption(document.url, values.get("description")):
+            values.pop("description")
+            item.evidence.pop("description", None)
+        if bank_article and not values.get("description"):
+            for node in page.css(
+                'iframe[src*="/files/pengumuman/"], a[href*="/files/pengumuman/"]'
             ):
+                link = _link(
+                    document.url,
+                    node.attributes.get("src") or node.attributes.get("href", ""),
+                )
+                if not link or not urlsplit(link).path.lower().endswith(".pdf"):
+                    continue
                 text, complete, _ = self._attachment("attachment", link)
+                item.links.append(
+                    PortalLink(
+                        kind="attachment", url=link, title="Pengumuman", text=text
+                    )
+                )
                 if text:
                     values["description"] = text
                     item.evidence["description"] = f"PDF · {text[:180]}"
-                    malformed |= not complete
+                malformed |= not complete
+                break
         if document.url.startswith("https://phc.co.id/news-room/procurement/"):
             for img in page.css(".article-details img[src]")[:MAX_LINKS]:
                 src = _link(document.url, img.attributes["src"])
@@ -675,7 +687,7 @@ class _Discovery:
                 item.evidence["code"] = f"Detail · Kode: {item.code}"
             item.detail_status = "access_required"
             return item
-        attached = any(
+        attached = not bank_article and any(
             _attachment_kind(anchor)
             for anchor in page.css("article a[href], .entry-content a[href]")
         )
@@ -1016,6 +1028,8 @@ class _Discovery:
             navigation.decompose()
         content = page.css_first("article, .entry-content, main") or page
         seen = set()
+        if document.url.startswith(BANK_JATIM + "/"):
+            seen.update((link.kind, _key(link.url)) for link in item.links)
         complete = True
         for anchor in content.css("a[href]"):
             kind = _attachment_kind(anchor)

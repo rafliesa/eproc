@@ -57,6 +57,8 @@ Jika akses ke IOM Indonesia ditolak, pekerja memakai sesi publik terpisah di UNG
 
 Untuk KAI, pekerja membaca hingga lima halaman dari daftar pengadaan daring, masing-masing maksimal 100 baris. Nomor pengadaan membedakan paket dengan judul yang sama. Jika daftar tidak terbaca, pekerja mencoba halaman JavaScript. Untuk Bank Jatim, pekerja dapat memakai arsip resmi tahun berjalan jika daftar utama gagal dibaca tanpa sesi pengguna. Pemeriksaan arsip selalu berstatus `partial`.
 
+Untuk detail Bank Jatim, lima pengumuman teratas tetap didahulukan. Titik awal di antara detail yang belum terbaca bergeser sepuluh pengumuman per siklus. Respons artikel yang kosong mendapat giliran berikutnya tanpa percobaan ulang langsung. Jika artikel hanya berisi label “Kategori : Download”, pekerja mencoba membaca PDF publik yang ditautkan atau disematkan. Label tersebut tidak dihitung sebagai detail.
+
 MRT Jakarta menggunakan formulir publik berisi 36 kartu per halaman. Pekerja mengikuti jumlah halaman yang dilaporkan portal hingga 40 halaman, atau lima halaman jika jumlahnya tidak tersedia. Pekerja mencatat tahap pengadaan dan membuang parameter sesi dari tautan detail. Untuk Bank NTB Syariah, pekerja membaca hingga lima halaman berisi 50 artikel per halaman dan menyimpan tautan PDF yang tersedia.
 
 Pelindo menggunakan permintaan daftar tahun berjalan dari browser. Pekerja mengikuti nomor halaman sesuai jumlah yang dilaporkan server, hingga lima halaman berisi sepuluh baris. Bila sebuah halaman berisi kurang dari sepuluh baris, pekerja tetap memeriksa halaman berikutnya selama jumlah yang dilaporkan belum tercapai. Laporan mencantumkan jumlah kode unik yang terbaca dan total dari server.

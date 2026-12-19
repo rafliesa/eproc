@@ -28,7 +28,12 @@ from app.models import (
     TenderVersion,
 )
 from app.modules.sources import validate_url
-from app.modules.tender_links import is_sealed, stable_url, tender_key
+from app.modules.tender_links import (
+    bank_jatim_download_caption,
+    is_sealed,
+    stable_url,
+    tender_key,
+)
 from app.modules.tender_types import (
     CheckResult,
     PortalDate,
@@ -89,10 +94,16 @@ def _merge_data(previous: TenderData | None, observed: TenderData) -> TenderData
         ).items()
         if not isinstance(value, str) or value.strip()
     }
+    download_caption = bank_jatim_download_caption(
+        previous.official_url, previous.description
+    )
+    if download_caption and "description" not in confirmed:
+        confirmed["description"] = None
     # The stored fields still come from the detail that an earlier check could read.
     if (
         observed.detail_status == "unavailable"
         and previous.detail_status == "available"
+        and not download_caption
     ):
         confirmed.pop("detail_status")
     # UNGM repeats the deadline on the list, but only the detail has the body.
@@ -322,6 +333,8 @@ def stored_details(session: Session, source_id: str, now: datetime) -> dict[str,
     found = defaultdict(set)
     for payload in versions:
         data = TenderData.model_validate(payload)
+        if bank_jatim_download_caption(data.official_url, data.description):
+            continue
         if _iom_deadline_only(data):
             # Older checks sometimes retained only the list deadline.
             continue

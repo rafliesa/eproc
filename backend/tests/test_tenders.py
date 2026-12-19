@@ -388,6 +388,30 @@ def test_budget_limited_check_keeps_a_detail_that_was_already_read(
         }
 
 
+def test_bank_jatim_download_caption_is_rechecked_and_not_preserved(client, database):
+    from app.modules.tenders import stored_details
+
+    home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+    sid = client.post("/api/sources", json={"url": home}).json()["id"]
+    item = package(
+        official_url=f"{home}/pengadaan-alat",
+        description="Kategori : Download",
+        detail_status="available",
+    )
+    check(database, sid, item)
+    with Session(database) as session:
+        assert stored_details(session, sid, NOW) == {}
+    check(
+        database,
+        sid,
+        item.model_copy(update={"description": None, "detail_status": "unavailable"}),
+        minutes=1,
+    )
+    [latest] = client.get("/api/tenders").json()["items"]
+    assert latest["detail_status"] == "unavailable"
+    assert latest["description"] is None
+
+
 def test_portal_date_requires_explicit_precision_and_offset():
     assert package(registration_end="2026-12-17").registration_end == date(2026, 12, 17)
     offset_midnight = package(

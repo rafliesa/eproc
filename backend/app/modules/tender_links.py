@@ -3,6 +3,16 @@
 import json
 import re
 
+BANK_JATIM = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+
+
+def bank_jatim_download_caption(url: str, description: str | None) -> bool:
+    return (
+        url.startswith(BANK_JATIM + "/")
+        and " ".join((description or "").casefold().split()) == "kategori : download"
+    )
+
+
 # Laravel encrypts link parameters with a random value, so the base64 JSON always
 # starts with {"iv": but never repeats.
 SEALED = re.compile(r"eyJpdiI6[A-Za-z0-9+/_-]+(?:=|%3D)*")

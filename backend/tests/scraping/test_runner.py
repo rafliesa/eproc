@@ -543,6 +543,37 @@ def test_bank_jatim_moves_on_from_blank_detail_and_still_retries_list(monkeypatc
     assert calls == [home, home, detail]
 
 
+def test_bank_jatim_reads_public_pdf_instead_of_download_caption(monkeypatch):
+    from app.scraping import discovery
+
+    home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+    article = f"{home}/pengadaan-lift"
+    pdf = "https://www.bankjatim.co.id/files/pengumuman/lift.pdf"
+    pages = {
+        home: f'<a href="{article}">Pengadaan Lift Bank Jatim</a>',
+        article: f'<article><p>Kategori : Download</p><a href="{pdf}">Download</a></article>',
+    }
+    monkeypatch.setattr(
+        discovery, "_pdf_text", lambda *_: ("Syarat peserta tender", True)
+    )
+
+    def fetch(url):
+        if url == pdf:
+            return Document(url, b"%PDF-test", "application/pdf")
+        return Document(url, pages[url].encode(), "text/html")
+
+    (item,) = runner.discover(home, fetch).items
+    assert (item.description, item.detail_status) == (
+        "Syarat peserta tender",
+        "available",
+    )
+    assert [(link.url, link.text) for link in item.links] == [(pdf, item.description)]
+
+    pages[article] = "<article><p>Kategori : Download</p></article>"
+    (item,) = runner.discover(home, fetch).items
+    assert item.description is None and item.detail_status == "unavailable"
+
+
 def test_bank_jatim_rotates_unread_details_even_when_budget_is_small(monkeypatch):
     from app.scraping import table
 

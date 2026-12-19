@@ -11,10 +11,11 @@ from urllib.parse import urldefrag, urlsplit
 from zoneinfo import ZoneInfo
 
 from app.modules.portal_access import PortalAccess
+from app.modules.tender_links import BANK_JATIM
 from app.modules.tender_types import CheckResult
 from app.scraping import feeds
 from app.scraping.browser import render_page
-from app.scraping.discovery import BANK_JATIM, HTML_TYPES, discover
+from app.scraping.discovery import HTML_TYPES, discover
 from app.scraping.http_types import Document, FetchError
 from app.scraping.rules import RuleCandidate
 from app.scraping.table import _access_required, _document, _verification_required
