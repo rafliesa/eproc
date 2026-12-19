@@ -3,6 +3,7 @@
 import re
 from collections.abc import Callable, Iterator
 from datetime import UTC, date, datetime, timedelta, timezone
+from time import time
 from urllib.parse import urljoin, urlsplit
 
 from selectolax.lexbor import LexborHTMLParser, LexborNode
@@ -11,8 +12,31 @@ from app.modules.sources import validate_url
 from app.modules.tender_types import CheckResult, TenderData
 
 LABELS = {
-    "code": ("kode", "kode tender", "kode lelang", "kode paket", "id paket"),
-    "title": ("nama paket", "nama tender", "nama lelang", "judul paket", "judul"),
+    "code": (
+        "kode",
+        "kode tender",
+        "kode lelang",
+        "kode paket",
+        "kode rup",
+        "id paket",
+        "nomor pengadaan",
+        "nomor pengumuman",
+        "no. rfq",
+        "reference number",
+    ),
+    "title": (
+        "nama paket",
+        "nama tender",
+        "nama lelang",
+        "judul paket",
+        "judul",
+        "judul pekerjaan",
+        "nama perkerjaan",
+        "nama pengadaan",
+        "paket pengadaan",
+        "subyek pekerjaan",
+        "title",
+    ),
     "organizer": ("instansi", "penyelenggara", "satuan kerja", "unit kerja"),
     "location": ("lokasi", "lokasi pekerjaan"),
     "category": ("kategori", "jenis pengadaan"),
@@ -20,7 +44,7 @@ LABELS = {
     "method": ("metode", "metode pengadaan", "metode pemilihan"),
     "requirements": ("persyaratan", "syarat", "syarat kualifikasi", "kualifikasi"),
     "source_status": ("status", "status tender", "tahap", "tahap tender", "tahapan"),
-    "official_url": ("detail", "tautan", "tautan resmi"),
+    "official_url": ("detail", "tautan", "tautan resmi", "aksi"),
     "hps": ("hps", "nilai hps", "nilai total hps", "total hps"),
     "budget": ("pagu", "nilai pagu", "nilai pagu paket", "pagu anggaran"),
     "registration_start": (
@@ -31,12 +55,30 @@ LABELS = {
     "registration_end": (
         "akhir pendaftaran",
         "batas pendaftaran",
+        "batas akhir pendaftaran",
         "penutupan pendaftaran",
     ),
     "offer_end": ("batas penawaran", "akhir penawaran", "batas pemasukan penawaran"),
     "published_at": ("tanggal pengumuman", "tanggal publikasi", "tanggal tayang"),
 }
 FIELDS = {label: field for field, labels in LABELS.items() for label in labels}
+DETAIL_FIELDS = FIELDS | {
+    "deskripsi pekerjaan": "description",
+    "klasifikasi peserta": "requirements",
+    "jenis pekerjaan": "category",
+    "tipe pengadaan": "category",
+    "uraian singkat pekerjaan": "description",
+    "ruang lingkup": "description",
+    "persyaratan peserta": "requirements",
+    "tahapan saat ini": "detail_stage",
+    "tahap paket saat ini": "detail_stage",
+    "procurement process": "method",
+    "office": "organizer",
+    "reference": "code",
+    "description": "description",
+    "beneficiary countries or territories": "location",
+    "published on": "published_at",
+}
 DATE_FIELDS = {"registration_start", "registration_end", "offer_end", "published_at"}
 MONEY_FIELDS = {"hps", "budget"}
 MISSING = {"", "-", "–", "—", "n/a", "tidak tersedia", "belum tersedia"}
@@ -66,6 +108,7 @@ MONTHS = {
     )
 }
 MONTHS.update({name[:3]: month for name, month in MONTHS.items()})
+MONTHS.update({"may": 5, "aug": 8, "oct": 10, "dec": 12})
 ZONES = {"wib": 7, "wita": 8, "wit": 9}
 RUPIAH = re.compile(
     r"(?:rp\.?\s*|idr\s*)?([0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+)(?:,00?)?", re.I
@@ -86,6 +129,10 @@ def _document(html: str) -> LexborHTMLParser:
     for node in document.css(
         "script, style, template, noscript, [hidden], [aria-hidden='true']"
     ):
+        # An open dialog marks the page behind it as hidden. That is still the page.
+        if "aria-hidden" in node.attributes and node.parent == document.body:
+            if node.tag not in {"script", "style", "template", "noscript"}:
+                continue
         node.decompose()
     return document
 
@@ -117,8 +164,13 @@ def _verification_required(document: LexborHTMLParser) -> bool:
 
 
 def _access_required(document: LexborHTMLParser) -> bool:
+    # A public package list can include an optional vendor sign-in dialog.
+    passwords = document.css("form input[type='password']")
+    optional_login = document.css_first("a[href*='paket_detil/']") is not None and len(
+        document.css(".modal form input[type='password']")
+    ) == len(passwords)
     return (
-        bool(document.css_first("form input[type='password']"))
+        (bool(passwords) and not optional_login)
         or _verification_required(document)
         or any(
             _normalized(_text(node)) in ACCESS
@@ -152,6 +204,13 @@ def _table(
         for cells in rows:
             headers = _headers(cells)
             if "title" in headers and len(headers) > 1:
+                body = document.css_first("table#tbToDo")
+                if (
+                    body is not None
+                    and body != table
+                    and headers.get("code", (None, ""))[1].lower() == "no. rfq"
+                ):
+                    return headers, _rows(body)
                 return headers, rows
     return None
 
@@ -165,8 +224,24 @@ def _origin(url: str) -> tuple[str, str, int]:
 
 def _detail_url(list_url: str, cells: list[LexborNode]) -> str | None:
     for cell in cells:
-        for link in cell.css("a[href]"):
-            href = link.attributes["href"]
+        for link in cell.css("a[href], button[data-url]"):
+            if link.tag == "button":
+                href = link.attributes["data-url"] or ""
+                if (
+                    urlsplit(list_url).hostname != "procurement.pelni.co.id"
+                    or _normalized(_text(link)) != "lihat"
+                    or not href.startswith(
+                        (
+                            "/welcome/lelang_overview/",
+                            "https://procurement.pelni.co.id/welcome/lelang_overview/",
+                        )
+                    )
+                ):
+                    continue
+            else:
+                href = link.attributes["href"]
+            if href == "#" and link.attributes.get("data-url"):
+                href = link.attributes["data-url"]
             if not href or not href.strip() or href.lstrip().startswith("#"):
                 continue
             if any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in href):
@@ -219,6 +294,13 @@ def _date(raw: str) -> date | datetime | None:
 
 
 def _rupiah(raw: str) -> int | None:
+    # Keep the tax qualifier in evidence, without adding or subtracting tax.
+    raw = re.sub(
+        r"(?:,-)?\s+(?:\((?:sudah |belum )?termasuk ppn\)|include ppn)$",
+        "",
+        raw,
+        flags=re.I,
+    )
     match = RUPIAH.fullmatch(raw)
     if match is None:
         return None
@@ -254,15 +336,46 @@ def _values(
 
 def _detail_fields(document: LexborHTMLParser) -> dict[str, tuple[str, str]]:
     fields = {}
-    for label in document.css("tr > :first-child, dt"):
-        cell = label.next
-        if cell is None or cell.tag not in {"td", "dd"}:
+    for row in document.css("tr"):
+        cells = list(row.iter())
+        if (
+            len(cells) != 2
+            or _normalized(_text(cells[0]))
+            != "pendaftaran dan download dokumen pengadaan"
+        ):
             continue
+        dates = re.split(r"\s+s\.d\.?\s+", _text(cells[1]), flags=re.I)
+        if len(dates) == 2:
+            for field, raw in zip(
+                ("registration_start", "registration_end"), dates, strict=True
+            ):
+                fields[field] = (_text(cells[0]), raw.replace(", ", " "))
+    for label in document.css(
+        "tr > :first-child, dt, td > small:first-child, .form-group > label, .row > span.label, .ungm-list-item > .title"
+    ):
         name = _text(label)
-        field = FIELDS.get(_normalized(name))
-        if field and field != "official_url":
+        field = DETAIL_FIELDS.get(_normalized(name))
+        if not field or field == "official_url":
+            continue
+        if label.tag == "small":
+            value = _text(label.parent).removeprefix(name).lstrip(" :")
+        else:
+            cell = label.next
+            while cell is not None and (
+                cell.tag in {"-text", "-comment"}
+                or (cell.tag == "td" and _text(cell) in {":", ";"})
+            ):
+                cell = cell.next
+            if (
+                cell is None
+                or cell.tag not in {"td", "dd", "div", "span"}
+                or cell.css_first("select,input[type=password]")
+            ):
+                continue
+            value = _text(cell)
+        if value and _normalized(value) not in MISSING:
             field = "detail_stage" if field == "source_status" else field
-            fields[field] = (name, _text(cell))
+            fields.setdefault(field, (name, value[:12000]))
     return fields
 
 
@@ -318,12 +431,14 @@ def parse_table(
 
     headers, rows = selected
     last_column = max(index for index, _ in headers.values())
-    items = []
+    pending = []
     empty = False
     incomplete = False
     for cells in rows:
         if not cells:
             continue
+        if _headers(cells) == headers:
+            continue  # DataTables clones its header when scrolling is enabled.
         if len(cells) == 1 and _normalized(_text(cells[0])) in EMPTY:
             empty = True
             continue
@@ -346,6 +461,15 @@ def parse_table(
             for field, (index, label) in headers.items()
         }
         evidence = {}
+        if urlsplit(list_url).hostname == "epbj-sinanda.unj.ac.id" and detail_url:
+            # UNJ reuses one budget classification for many independent detail URLs.
+            fields.pop("code", None)
+        if (
+            urlsplit(list_url).hostname == "silapetro.ub.ac.id"
+            and len(cells) == 14
+            and headers.get("method", (None,))[0] == 9
+        ):
+            fields["category"] = ("Jenis", _text(cells[8]))
         values, malformed = _values(fields, "Daftar", evidence)
         if not values.get("title") or not (values.get("code") or detail_url):
             incomplete = True
@@ -353,11 +477,26 @@ def parse_table(
         values.setdefault("source_status", "")
         values.update(official_url=detail_url or list_url, detail_status="unavailable")
         evidence["official_url"] = f"Daftar · {values['official_url']}"
+        pending.append((detail_url, values, evidence))
+        incomplete |= malformed
+
+    # Keep the leading rows fresh, then rotate the older detail requests each
+    # six-hour cycle. Exhausting a network budget must not starve the same rows.
+    ordered = pending
+    if len(pending) > 80 and urlsplit(list_url).hostname in {
+        "dpt.um.ac.id",
+        "epbj-sinanda.unj.ac.id",
+        "siepbj.unp.ac.id",
+    }:
+        windows = (len(pending) - 5 + 19) // 20
+        start = 5 + 20 * (int(time() // 21600) % windows)
+        ordered = pending[:5] + pending[start:] + pending[5:start]
+    for detail_url, values, evidence in ordered:
         detail_complete = bool(
             detail_url and _read_detail(detail_url, load_detail, values, evidence)
         )
-        incomplete |= malformed or not detail_complete
-        items.append(TenderData(**values, evidence=evidence))
+        incomplete |= not detail_complete
+    items = [TenderData(**values, evidence=evidence) for _, values, evidence in pending]
 
     if not items and (not empty or incomplete):
         return CheckResult(

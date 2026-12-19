@@ -4,8 +4,10 @@ import re
 from collections import deque
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from html import escape
 from itertools import islice
+from pathlib import Path
 from time import monotonic
 from typing import Literal
 from urllib.parse import urljoin, urlsplit
@@ -40,6 +42,7 @@ MAX_LINKS = 8
 MAX_ARTICLES = 40
 MAX_PDF_PAGES = 15
 MAX_TEXT = 12_000
+OCR_DATA = Path.home() / ".local/share/eproc/tessdata"
 HTML_TYPES = {"text/html", "application/xhtml+xml"}
 LIST_LINK = re.compile(
     r"\b(?:daftar\s+(?:lelang|tender|pengadaan|paket)|"
@@ -50,7 +53,10 @@ LIST_LABELS = {"pengadaan", "tender", "lelang", "procurement", "procurment"}
 TENDER = re.compile(
     r"\b(?:lelang|tender|pengadaan|procurement|procurment|pemilihan)\b", re.I
 )
-EXCLUDE = re.compile(r"\b(?:pemenang|pembatalan|dibatalkan|award notice)\b", re.I)
+EXCLUDE = re.compile(
+    r"\b(?:pemenang|pembatalan|dibatalkan|award notice|tender gagal|lelang gagal)\b",
+    re.I,
+)
 SCHEDULE = re.compile(r"\b(?:jadwal|schedule|timeline)\b")
 KAK = re.compile(r"\b(?:kak|kerangka acuan kerja|terms? of reference|tor)\b", re.I)
 NEXT = {
@@ -125,11 +131,23 @@ def _route_links(page: LexborHTMLParser, base: str) -> Iterator[str]:
                 yield target
 
 
+def _pagination_url(base: str, href: str) -> str | None:
+    # Some TLS-terminated portals still generate absolute HTTP pager links.
+    if base.startswith("https://") and href.startswith("http://"):
+        href = "https://" + href[7:]
+    return _link(base, href)
+
+
 def _next_link(page: LexborHTMLParser, base: str) -> tuple[bool, str | None]:
     for anchor in page.css(
         "a[rel~='next'], link[rel~='next'], a[href], .pagination button"
     ):
         attributes = anchor.attributes
+        if any(
+            c.startswith("carousel-control")
+            for c in attributes.get("class", "").split()
+        ):
+            continue
         label = attributes.get("aria-label") or _label(anchor)
         if "next" not in attributes.get("rel", "").lower().split():
             if _normalized(label) not in NEXT:
@@ -142,7 +160,7 @@ def _next_link(page: LexborHTMLParser, base: str) -> tuple[bool, str | None]:
             and "disabled" in anchor.parent.attributes.get("class", "").split()
         ):
             continue
-        return True, _link(base, attributes.get("href", ""))
+        return True, _pagination_url(base, attributes.get("href") or "")
     for pagination in page.css(
         ".pagination, nav[aria-label='Pagination'], nav[aria-label='Paginasi']"
     ):
@@ -155,13 +173,21 @@ def _next_link(page: LexborHTMLParser, base: str) -> tuple[bool, str | None]:
             continue
         for anchor in pagination.css("a[href]"):
             if _text(anchor) == str(int(number) + 1):
-                return True, _link(base, anchor.attributes["href"])
+                return True, _pagination_url(base, anchor.attributes["href"] or "")
     return False, None
 
 
 def _article_fields(page: LexborHTMLParser, base: str, title: str) -> dict:
     fields = _detail_fields(page)
-    body = page.css_first("article, .entry-content, .post-content, main")
+    body = page.css_first(
+        "article, .entry-content, .post-content, .elementor-widget-theme-post-content, main"
+    )
+    if base.startswith("https://eproc.pulomasjaya.co.id/pengumuman/detail/"):
+        heading = page.css_first(".panel-body > h3")
+        if heading and TENDER.search(_text(heading)):
+            body = heading.parent
+            if EXCLUDE.search(_text(heading)):
+                fields["detail_stage"] = ("Judul pengumuman", _text(heading))
     if body is None:
         return fields
     summary = " ".join(filter(None, map(_text, body.css("p"))))[:MAX_TEXT]
@@ -178,8 +204,35 @@ def _article_items(page: LexborHTMLParser, base: str) -> Iterator[tuple[str, str
     heading = page.css_first("h1")
     path = re.sub(r"[-_/]", " ", urlsplit(base).path)
     context = f"{_text(heading) if heading else ''} {path}"
-    for card in page.css("article, .post, .entry"):
-        title_link = card.css_first("h2 a[href], h3 a[href], a[rel='bookmark'][href]")
+    seen = {_key(base)}
+    for row_selector, title_selector, link_selector in (
+        (".list-box .mid", "p.poppin", "a.link[href]"),
+        (
+            ".notice-table[data-noticeid]",
+            ".resultTitle .ungm-title",
+            ".resultTitle a[href]",
+        ),
+    ):
+        for row in page.css(row_selector):
+            title = row.css_first(title_selector)
+            link = row.css_first(link_selector)
+            if (
+                not title
+                or not link
+                or not _text(title)
+                or EXCLUDE.search(_text(title))
+            ):
+                continue
+            url = _link(base, link.attributes["href"])
+            if url and _key(url) not in seen:
+                seen.add(_key(url))
+                yield _text(title), url
+    for card in page.css("article, .post, .entry, h2.wpex-card-title"):
+        title_link = card.css_first(
+            "a[href]"
+            if card.tag == "h2"
+            else "h2 a[href], h3 a[href], a[rel='bookmark'][href]"
+        )
         if title_link is None:
             continue
         title = _label(title_link)
@@ -188,8 +241,183 @@ def _article_items(page: LexborHTMLParser, base: str) -> Iterator[tuple[str, str
         if not TENDER.search(f"{title} {context}"):
             continue
         url = _link(base, title_link.attributes["href"])
-        if url is not None and _key(url) != _key(base):
+        if url is not None and _key(url) not in seen:
+            seen.add(_key(url))
             yield title, url
+
+    # Some portals wrap the entire announcement in a link, outside an article.
+    root = page.css_first("base[href]")
+    relative_to = _link(base, root.attributes["href"]) if root else base
+    if not relative_to or EXCLUDE.search(context):
+        return
+    for anchor in page.css("a[href]"):
+        href = anchor.attributes["href"]
+        bank_jatim = (
+            urlsplit(base).hostname == "www.bankjatim.co.id"
+            and "/id/informasi/lelang-pengadaan/" in href
+        )
+        if bank_jatim and re.search(
+            r"lelang (?:bekas|aset|kendaraan)", _text(anchor), re.I
+        ):
+            continue
+        special = (
+            bank_jatim
+            or (urlsplit(base).hostname == "smart.gep.com" and "/Sourcing/Rfx?" in href)
+            or "paket_lelang_detil/" in href
+        )
+        if not special and not re.search(
+            r"(?:^|/)(?:paket_detil|lelang|news-room/procurement|procurement/detail-procurement|(?:pengumuman|announcement)/detail)/[^#]",
+            href,
+            re.I,
+        ):
+            continue
+        title = _text(
+            anchor.css_first(".pi-card-title, .card-text, strong, h2, h3, h4") or anchor
+        )
+        if urlsplit(base).hostname == "eproc.pulomasjaya.co.id" and re.search(
+            r"\b(?:lelang penjualan aset|waspada adanya penipuan)\b", title, re.I
+        ):
+            continue
+        if (
+            (not special and not TENDER.search(title))
+            or EXCLUDE.search(title)
+            or len(title) < 12
+        ):
+            continue
+        if "/announcement/detail/" in href:
+            href = re.sub(r"\?_token=[^&#]*$", "", href)
+        url = _link(relative_to, href)
+        if url and _key(url) not in seen:
+            seen.add(_key(url))
+            yield title, url
+
+
+def _inline_list(page: LexborHTMLParser, url: str) -> list[TenderData]:
+    """Read public rows whose details are in a dialog or on another origin."""
+    host = urlsplit(url).hostname
+    selectors = {
+        "id.usembassy.gov": 'a[href^="https://sam.gov/workspace/contract/opp/"]',
+        "rapid.kai.id": "#lelangTable tbody .judul",
+        "civd.skkmigas.go.id": "#proclist h5.card-title",
+        "p2l.simaster.ugm.ac.id": ".panel.bg-primary .font-size-14.font-weight-semibold",
+        "www.inka.co.id": 'td a[href^="https://web-cms.inka.co.id/uploads/"]',
+    }
+    columns = {
+        "www.ptkbi.com": "title",
+        "p-eproc.pelindo.co.id": "name",
+        "apis.unair.ac.id": "nama pengadaan",
+        "promiseterbuka.ut.ac.id": "paket",
+    }
+    if host in columns:
+        nodes = []
+        for table in page.css("table"):
+            header = table.css_first("tr")
+            if header is None:
+                continue
+            names = [_normalized(_text(cell)) for cell in header.iter()]
+            if columns[host] in names:
+                column = names.index(columns[host]) + 1
+                nodes.extend(table.css(f"tbody tr td:nth-child({column})"))
+    elif host in selectors:
+        nodes = page.css(selectors[host])
+    else:
+        return []
+    items = []
+    for node in nodes[:200]:
+        title = _text(node)
+        if len(title) < 10 or EXCLUDE.search(title):
+            continue
+        if host == "www.inka.co.id" and not re.search(
+            r"tender terbuka|pengumuman pengadaan", title, re.I
+        ):
+            continue
+        evidence = {
+            "title": f"Daftar · Judul: {title}",
+            "official_url": f"Daftar · {url}",
+        }
+        code = None
+        fields = {}
+        standalone = False
+        if host == "apis.unair.ac.id":
+            cells = [cell for cell in node.parent.iter() if cell.tag == "td"]
+            labels = {
+                "unit": "organizer",
+                "metode": "method",
+                "hps": "hps",
+                "status": "source_status",
+            }
+            parts = {}
+            for line in cells[-1].text(separator="\n", strip=True).splitlines():
+                label, sep, value = line.partition(":")
+                if sep:
+                    parts[label.strip().casefold()] = value.strip()
+                field = labels.get(label.strip().casefold())
+                if field and sep and value.strip() not in {"", "-", "0"}:
+                    fields[field] = (label.strip(), value.strip())
+            if (
+                len(cells) == 4
+                and parts.get("tahun anggaran")
+                and parts.get("nama pemenang") not in {None, "", "-"}
+                and _text(cells[2])
+            ):
+                price = _text(cells[2])
+                evidence["contract"] = (
+                    f"{parts['tahun anggaran']} / {parts['nama pemenang']} / {price}"
+                )
+                fields["description"] = (
+                    "Keterangan",
+                    f"Harga Kontrak: {price}. {_text(cells[-1])}",
+                )
+                standalone = (
+                    parts.get("status", "").casefold() == "selesai"
+                    and "method" in fields
+                    and "organizer" in fields
+                )
+        elif host == "p2l.simaster.ugm.ac.id":
+            category = node.parent.css_first(".m-l-1 .font-weight-semibold")
+            if category:
+                fields["category"] = ("Jenis", _text(category))
+        elif host == "www.ptkbi.com":
+            cells = [cell for cell in node.parent.iter() if cell.tag == "td"]
+            if len(cells) == 6 and _text(cells[4]).casefold() in {
+                "open",
+                "close",
+                "closed",
+            }:
+                fields["source_status"] = ("Status", _text(cells[4]))
+                start, end = _text(cells[2]), _text(cells[3])
+                if start and end:
+                    fields["description"] = (
+                        "Jadwal",
+                        f"Waktu mulai: {start}. Waktu selesai: {end}.",
+                    )
+                    try:
+                        standalone = not _text(cells[5]) and datetime.fromisoformat(
+                            start
+                        ) <= datetime.fromisoformat(end)
+                    except (TypeError, ValueError):
+                        pass
+        values, malformed = _values(fields, "Daftar", evidence)
+        values.setdefault("source_status", "")
+        if host == "id.usembassy.gov":
+            match = re.search(r"\bPR\d{6,}\b", title)
+            if not match:
+                continue
+            code = match.group()
+            evidence["code"] = f"Daftar · Kode: {code}"
+        items.append(
+            TenderData(
+                title=title,
+                code=code,
+                **values,
+                official_url=url,
+                detail_status="available"
+                if standalone and not malformed
+                else "unavailable",
+                evidence=evidence,
+            )
+        )
+    return items
 
 
 @dataclass
@@ -215,7 +443,15 @@ class _Discovery:
         self.fetch = fetch
         self.render = render
         self.remaining = MAX_REQUESTS
-        self.deadline = monotonic() + MAX_SECONDS
+        # Leave time for later listing pages after processing scanned announcements.
+        scans = urlsplit(source).hostname in {
+            "phc.co.id",
+            "www.bankjatim.co.id",
+            "tamanmini.com",
+        }
+        self.deadline = monotonic() + (
+            135 if scans and (OCR_DATA / "ind.traineddata").is_file() else MAX_SECONDS
+        )
         self.cache: dict[tuple, Document] = {}
         self.attachment_cache: dict[tuple, Attachment] = {}
 
@@ -252,11 +488,45 @@ class _Discovery:
         if not 200 <= document.status < 300 or _media(document) not in HTML_TYPES:
             raise FetchError("Halaman HTML tidak tersedia.")
         page = _document(document.text)
-        if _access_required(page):
+        if "/_Incapsula_Resource?" in document.text and (
+            not _text(page.body)
+            or page.css_first('iframe[src^="/_Incapsula_Resource?"]')
+        ):
+            raise DetailAccessRequired
+        public_list = (
+            (
+                urlsplit(url).hostname == "eproc.ui.ac.id"
+                and "/paket_detil/" in urlsplit(url).path
+                and page.css_first(".modal form input[type=password]")
+                and "Pendaftaran dan Download Dokumen Pengadaan" in _text(page.body)
+            )
+            or (
+                urlsplit(url).hostname == "rapid.kai.id"
+                and page.css_first("#lelangTable")
+            )
+            or (
+                urlsplit(url).hostname == "eproc.jakpro.co.id"
+                and "Nomor Pengumuman Nama Pengadaan" in _text(page.body)
+            )
+            or (
+                urlsplit(url).hostname == "eproc.lamongenergi.co.id"
+                and page.css_first('a[href*="paket_lelang_detil/"]')
+            )
+        )
+        if _access_required(page) and not public_list:
             raise DetailAccessRequired
         return document, page
 
     def _table_detail(self, url: str) -> str:
+        doc = self._read(url)
+        if (
+            doc.status == 200
+            and _media(doc) == "application/pdf"
+            and doc.body.startswith(b"%PDF-")
+        ):
+            text, complete = _pdf_text(doc.body, self.deadline)
+            if text and complete:
+                return f"<dl><dt>Uraian</dt><dd>{escape(text)}</dd></dl>"
         document, page = self._html(url)
         heading = page.css_first("article h1, main h1")
         if heading is not None and not _detail_fields(page):
@@ -293,6 +563,61 @@ class _Discovery:
             _article_fields(page, document.url, title), "Artikel", item.evidence
         )
         values.pop("title", None)
+        if not values.get("description") and document.url.startswith(
+            "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan/"
+        ):
+            frame = page.css_first('iframe[src*="/files/pengumuman/"]')
+            if (
+                frame
+                and (link := _link(document.url, frame.attributes["src"]))
+                and urlsplit(link).path.lower().endswith(".pdf")
+            ):
+                text, complete, _ = self._attachment("attachment", link)
+                if text:
+                    values["description"] = text
+                    item.evidence["description"] = f"PDF · {text[:180]}"
+                    malformed |= not complete
+        if document.url.startswith("https://phc.co.id/news-room/procurement/"):
+            for img in page.css(".article-details img[src]")[:MAX_LINKS]:
+                src = _link(document.url, img.attributes["src"])
+                if not src or not re.search(
+                    r"^/images/.*(?:lelang|pengadaan|tender).*\.jpe?g$",
+                    urlsplit(src).path,
+                    re.I,
+                ):
+                    continue
+                text = None
+                try:
+                    scan = self._read(src)
+                    if (
+                        scan.status == 200
+                        and _media(scan) == "image/jpeg"
+                        and scan.body.startswith(b"\xff\xd8\xff")
+                    ):
+                        with pymupdf.open(stream=scan.body, filetype="jpeg") as image:
+                            text = _ocr_page(image[0], self.deadline)
+                except (FetchError, RuntimeError, ValueError):
+                    pass
+                item.links.append(
+                    PortalLink(
+                        kind="attachment", url=src, title="Pengumuman", text=text
+                    )
+                )
+                if text:
+                    values.setdefault("description", text)
+                    item.evidence.setdefault("description", f"Gambar · {text[:180]}")
+                else:
+                    malformed = True
+        if (
+            "silahkan login untuk melihat detail pengadaan"
+            in _text(page.body).casefold()
+        ):
+            code = re.search(r"\bPROC/(?:LRT|MRT)/\d{4}/\d{2}/\d+\b", _text(page.body))
+            if code:
+                item.code = code.group()
+                item.evidence["code"] = f"Detail · Kode: {item.code}"
+            item.detail_status = "access_required"
+            return item
         attached = any(
             _attachment_kind(anchor)
             for anchor in page.css("article a[href], .entry-content a[href]")
@@ -311,12 +636,64 @@ class _Discovery:
     ) -> tuple[_Page, list[str]]:
         document, page = self._html(url, rendered=rendered)
         result = parse_table(document.text, document.url, self._table_detail)
+        if (
+            rendered
+            and document.url == "https://promiseterbuka.ut.ac.id/pengumuman"
+            and not result.items
+            and re.search(
+                r"\b(?:tidak|belum) ada data yang tersedia untuk ditampilkan saat ini\b",
+                _text(page.body),
+                re.I,
+            )
+        ):
+            return _Page(document, page, CheckResult(status="complete", items=[])), []
+        if not result.items and (inline := _inline_list(page, document.url)):
+            # These two public tables have no separate action on closed records.
+            complete = (
+                document.url
+                in {
+                    "https://apis.unair.ac.id/det-pengadaan",
+                    "https://www.ptkbi.com/pengadaan-barang-dan-jasa",
+                }
+                and not page.css_first(
+                    "table a, table button, table [onclick], .pagination, [rel=next]"
+                )
+                and sum(1 for row in page.css("tbody tr") if row.css_first("td"))
+                == len(inline)
+                == len(
+                    {
+                        (item.title.casefold(), item.evidence.get("contract"))
+                        for item in inline
+                    }
+                )
+                and all(
+                    item.detail_status == "available"
+                    and item.source_status.casefold() in {"close", "closed", "selesai"}
+                    for item in inline
+                )
+            )
+            return _Page(
+                document,
+                page,
+                CheckResult(status="complete" if complete else "partial", items=inline),
+            ), []
+        if result.status == "access_required":
+            # _html has already checked the login wall. Public widgets may still need rendering.
+            result = CheckResult(
+                status="failed", items=[], reason="Daftar belum dimuat."
+            )
         routes = []
         loading = page.css_first("[aria-busy='true']") or any(
             _normalized(_text(node)) in LOADING
             for node in page.css("[role='status'], td, [data-loading]")
         )
-        if loading and not result.items:
+        if (
+            loading
+            and not result.items
+            and not page.css_first(
+                'a[href*="/procurement/detail-procurement/"] .card-text'
+            )
+        ):
             result = CheckResult(
                 status="failed", items=[], reason="Daftar masih dimuat."
             )
@@ -338,6 +715,7 @@ class _Discovery:
                 title = _text(heading) if heading is not None else ""
                 if (
                     not article_items
+                    and document.url.rstrip("/") != "https://www.ungm.org/Public/Notice"
                     and not _next_link(page, document.url)[0]
                     and title
                     and not EXCLUDE.search(title)
@@ -357,8 +735,17 @@ class _Discovery:
                         self._article(title, document.url, (document, page))
                     ]
                 if article_items:
-                    complete = len(cards) <= MAX_ARTICLES and all(
-                        item.detail_status == "available" for item in article_items
+                    # UNGM can cap the response at its default 15 without a next link.
+                    full_batch = (
+                        urlsplit(document.url).hostname == "www.ungm.org"
+                        and len(page.css(".notice-table[data-noticeid]")) >= 15
+                    )
+                    complete = (
+                        len(cards) <= MAX_ARTICLES
+                        and not full_batch
+                        and all(
+                            item.detail_status == "available" for item in article_items
+                        )
                     )
                     result = CheckResult(
                         status="complete" if complete else "partial",
@@ -386,10 +773,22 @@ class _Discovery:
                 page, routes = self._page(url, follow_routes=True)
                 if page.result.status != "failed":
                     return page
-                if not routes and self.render is not None:
-                    page, routes = self._page(url, follow_routes=True, rendered=True)
-                    if page.result.status != "failed":
-                        return page
+                if self.render is not None and (
+                    not routes
+                    or page.markup.css_first('table, [role="table"], #noticeSearch')
+                    or urlsplit(url).hostname
+                    in {"www.ungm.org", "eproc.lrtjakarta.co.id", "civd.skkmigas.go.id"}
+                ):
+                    try:
+                        dynamic, more = self._page(
+                            url, follow_routes=True, rendered=True
+                        )
+                    except FetchError:
+                        pass
+                    else:
+                        if dynamic.result.status != "failed":
+                            return dynamic
+                        routes = list(dict.fromkeys([*routes, *more]))
             except DetailAccessRequired:
                 locked = True
                 continue
@@ -618,9 +1017,19 @@ class _Discovery:
         reason = None
         while True:
             url = page.document.url
-            signature = frozenset(
-                item.code or _key(item.official_url) for item in page.result.items
-            )
+
+            def identity_of(item):
+                if item.code:
+                    return item.code
+                if item.official_url == list_url:
+                    return (
+                        _key(list_url),
+                        item.title.casefold(),
+                        item.evidence.get("contract"),
+                    )
+                return _key(item.official_url)
+
+            signature = frozenset(map(identity_of, page.result.items))
             if _key(url) in seen_pages or (signature and signature <= seen_items):
                 reason = "Halaman daftar berulang."
                 resume_url = url
@@ -629,7 +1038,7 @@ class _Discovery:
             pages += 1
             incomplete = page.result.status == "partial"
             for item in page.result.items:
-                identity = item.code or _key(item.official_url)
+                identity = identity_of(item)
                 if identity not in seen_items:
                     if _key(url) != _key(item.official_url) or item.evidence.get(
                         "official_url", ""
@@ -645,6 +1054,25 @@ class _Discovery:
                 resume_url = url
 
             has_next, next_url = self._next(page)
+            if (
+                has_next
+                and next_url is None
+                and url
+                in {
+                    "https://eproc.ui.ac.id/main/index/tender",
+                    "https://eproc.paljaya.com/main/index/tender",
+                    "https://eproc.lamongenergi.co.id/",
+                }
+            ):
+                # Merged fragments retain the older page controls. Stop only when
+                # the last fragment and the distinct package count agree.
+                totals = re.findall(
+                    r"Menampilkan (\d{1,8}) ke (\d{1,8}) dari (\d{1,8})",
+                    _text(page.markup.body),
+                    re.I,
+                )
+                if totals and int(totals[-1][1]) == int(totals[-1][2]) == len(items):
+                    break
             if not has_next:
                 break
             if next_url is None:
@@ -688,6 +1116,25 @@ class _Discovery:
         )
 
 
+def _ocr_page(page, deadline: float) -> str | None:
+    if monotonic() + 4 >= deadline or not (OCR_DATA / "ind.traineddata").is_file():
+        return None
+    rect = page.rect
+    if rect.is_empty or max(rect.width, rect.height) > 3000:
+        return None
+    dpi = min(140, int(2000 * 72 / max(rect.width, rect.height)))
+    try:
+        layer = page.get_textpage_ocr(
+            language="ind", full=True, dpi=dpi, tessdata=str(OCR_DATA)
+        )
+        text = page.get_text(textpage=layer).strip()
+    except (RuntimeError, ValueError):
+        return None
+    if len(text) >= 40:
+        return "[OCR]\n" + text[: MAX_TEXT - 6]
+    return None
+
+
 def _pdf_text(body: bytes, deadline: float) -> tuple[str | None, bool]:
     with pymupdf.open(stream=body, filetype="pdf") as pdf:
         if pdf.needs_pass:
@@ -697,7 +1144,13 @@ def _pdf_text(body: bytes, deadline: float) -> tuple[str | None, bool]:
         for index in range(min(len(pdf), MAX_PDF_PAGES)):
             if monotonic() >= deadline:
                 return text.strip() or None, False
-            text += pdf[index].get_text() + "\n"
+            page = pdf[index]
+            content = page.get_text()
+            if not content.strip():
+                content = _ocr_page(page, deadline) if index < 3 else None
+                if not content or len(content) >= MAX_TEXT:
+                    complete = False
+            text += (content or "") + "\n"
             if len(text) > MAX_TEXT:
                 return text[:MAX_TEXT].strip() or None, False
         return text.strip() or None, complete and bool(text.strip())

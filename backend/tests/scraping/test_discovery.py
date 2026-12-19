@@ -31,6 +31,41 @@ def detail(code, links=""):
     )
 
 
+def test_linked_procurement_cards_respect_base_and_drop_csrf():
+    page = html(
+        """<base href="/">
+        <div class="modal"><form><input type="password"></form></div>
+        <a href="main/index/paket_detil/?reqId=8"><strong>Pengadaan Kertas</strong> Tahun 2026</a>
+        <a href="main/index/paket_detil/?reqId=8">Metode Pengadaan: Tender</a>
+        <h2><a href="/lelang/kursi">Tender Pengadaan Kursi Kantor</a></h2>
+        <a href="/announcement/detail/X?_token=private">Pengadaan Jasa Kebersihan</a>
+        <a href="https://other.example/lelang/x">Pengadaan Jasa Lain</a>
+        <a href="/pengumuman/detail/1">Pengumuman Tender Gagal Jasa IT</a>""",
+        "/main/tender",
+    )
+    result = discover(
+        page.url, lambda url: page if url == page.url else html(detail(url[-1]), url)
+    )
+    assert [(i.title, i.official_url) for i in result.items] == [
+        ("Pengadaan Kertas", ORIGIN + "/main/index/paket_detil/?reqId=8"),
+        ("Tender Pengadaan Kursi Kantor", ORIGIN + "/lelang/kursi"),
+        ("Pengadaan Jasa Kebersihan", ORIGIN + "/announcement/detail/X"),
+    ]
+
+
+def test_procurement_table_with_action_link():
+    page = html(
+        "<table><tr><th>Nomor Pengadaan</th><th>Judul Pekerjaan</th><th>Aksi</th></tr>"
+        '<tr><td>K</td><td>Jasa Desain</td><td><a href="#" data-url="/detail/8">Detail</a></td></tr></table>'
+    )
+    result = discover(
+        page.url, lambda url: page if url == page.url else html(detail("K"), url)
+    )
+    assert [(i.code, i.official_url) for i in result.items] == [
+        ("K", ORIGIN + "/detail/8")
+    ]
+
+
 def next_to(href):
     return f'<a rel="next" href="{href}">Halaman berikutnya</a>'
 
@@ -255,6 +290,30 @@ def test_u10_discards_unsafe_final_destination_and_sanitizes_transport_errors():
     assert "127.0.0.1" not in redirect.model_dump_json()
     assert (partial.status, partial.resume_url) == ("partial", f"{ORIGIN}/failed")
     assert "synthetic-secret" not in partial.model_dump_json()
+
+
+def test_ocr_fallback_reads_only_image_pages_with_local_model(monkeypatch, tmp_path):
+    from time import monotonic
+
+    from app.scraping import discovery
+
+    monkeypatch.setattr(discovery, "OCR_DATA", tmp_path, raising=False)
+    with pymupdf.open() as pdf_doc:
+        pdf_doc.new_page().insert_text((30, 30), "Native text")
+        pdf_doc.new_page().draw_rect((30, 30, 60, 60))
+        body = pdf_doc.tobytes()
+    calls = []
+
+    def ocr(page, **kw):
+        calls.append(page.number)
+        page.insert_text((30, 30), "Pengumuman Pengadaan Barang dan Jasa Tahun 2026")
+        return page.get_textpage()
+
+    monkeypatch.setattr(pymupdf.Page, "get_textpage_ocr", ocr)
+    assert discovery._pdf_text(body, monotonic() + 5)[1] is False
+    (tmp_path / "ind.traineddata").touch()
+    text, complete = discovery._pdf_text(body, monotonic() + 5)
+    assert complete and "Pengumuman" in text and "OCR" in text and calls == [1]
 
 
 def test_corrupt_or_truncated_pdf_retains_link_and_reports_partial(monkeypatch):
