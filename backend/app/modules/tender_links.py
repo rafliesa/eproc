@@ -5,21 +5,22 @@ import re
 
 # Laravel encrypts link parameters with a random value, so the base64 JSON always
 # starts with {"iv": but never repeats.
-SEALED = re.compile(r"eyJpdiI6[A-Za-z0-9+/_-]*(?:=|%3D)*", re.I)
+SEALED = re.compile(r"eyJpdiI6[A-Za-z0-9+/_-]+(?:=|%3D)*")
+ROTATING_PORTALS = ("https://dpt.um.ac.id/", "https://quotation.integrasi.uns.ac.id/")
 UNPAD = re.compile(
     r"(https://eproc\.unpad\.ac\.id/index\.php/home/detail/[^/?#]+)/\d{1,3}"
 )
 
 
 def is_sealed(url: str) -> bool:
-    return SEALED.search(url) is not None
+    return url.startswith(ROTATING_PORTALS) and SEALED.search(url) is not None
 
 
 def stable_url(url: str) -> str:
     """Drop the parts that change between visits. The result is only for comparison."""
     if match := UNPAD.fullmatch(url):
         return match[1]
-    return SEALED.sub("~", url)
+    return SEALED.sub("~", url) if is_sealed(url) else url
 
 
 def tender_key(url: str, title: str, mark: str | None) -> str:

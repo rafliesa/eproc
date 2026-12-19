@@ -12,6 +12,13 @@ BASE = "https://example.org/news"
 KAK = "https://example.org/details/kak.pdf"
 
 
+def test_opaque_ids_on_unrelated_portals_are_preserved():
+    from app.modules.tender_links import stable_url
+
+    url = "https://example.org/notice/eyJpdiI6abc"
+    assert stable_url(url) == url
+
+
 def test_attachment_and_cursor_urls_must_be_public():
     with pytest.raises(ValidationError):
         PortalLink(kind="kak", title="Kerangka acuan", url="http://localhost/x")
