@@ -131,7 +131,7 @@ def test_rejects_any_unsafe_dns_answer(address, mocked_portal):
 def test_retry_after_is_not_retried_as_transient(mocked_portal):
     _, requests, outcomes, _ = mocked_portal
     outcomes.extend([reply(503, {"Retry-After": "180"}), reply(503)])
-    with pytest.raises(FetchError, match="http_status"):
+    with pytest.raises(FetchError, match="^http_503_retry_after$"):
         SafeFetcher(SOURCE)(SOURCE)
     with pytest.raises(FetchError, match="http_503"):
         SafeFetcher(SOURCE)(SOURCE)

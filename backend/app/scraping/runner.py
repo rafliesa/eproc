@@ -416,6 +416,7 @@ def _check(
             "http_status": "Server portal mengembalikan status HTTP yang tidak didukung.",
             "http_502": "Server perantara portal bermasalah (HTTP 502).",
             "http_503": "Layanan portal sementara tidak tersedia (HTTP 503).",
+            "http_503_retry_after": "Layanan portal sementara tidak tersedia (HTTP 503) dan meminta jeda sebelum dicoba lagi.",
             "http_504": "Server perantara portal melewati batas waktu (HTTP 504).",
             "response_too_large": "Ukuran halaman melebihi batas.",
         }

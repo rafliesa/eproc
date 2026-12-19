@@ -512,6 +512,19 @@ def test_kai_uses_public_paging_and_separate_codes_for_matching_titles():
     assert result.items[1].hps is None  # The response does not specify a currency.
 
 
+def test_service_unavailable_with_retry_after_skips_immediate_retry(monkeypatch):
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        raise FetchError("http_503_retry_after")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    result = runner.check_portal(LIST)
+    assert calls == [LIST]
+    assert result.status == "failed" and "HTTP 503" in result.reason
+
+
 def test_blank_page_is_requested_once_more(monkeypatch):
     replies = [b"", HTML]
     calls = []

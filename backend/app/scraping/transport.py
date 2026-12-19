@@ -218,6 +218,8 @@ async def _read_document(url: httpx.URL, response: httpx.Response) -> Document:
     status = response.status_code
     if status in (401, 403):
         return Document(str(url), b"", "", status)
+    if status == 503 and "retry-after" in response.headers:
+        raise FetchError("http_503_retry_after")
     if status in (502, 503, 504) and "retry-after" not in response.headers:
         raise FetchError(f"http_{status}")
     if status != 200:
