@@ -27,6 +27,7 @@ MAX_SECONDS = 180
 MIN_INTERVAL = 0.35
 # A browser loads a page's own files in parallel. Keep them closer together.
 RESOURCE_INTERVAL = 0.05
+BLANK_PAUSE = 3
 
 
 def _lock(doc: Document) -> Literal["login", "verification", "denied"] | None:
@@ -211,10 +212,19 @@ class CrawlSession:
             raise
 
     def _get(self, url: str, cookie: str | None = None) -> Document:
-        return self._send(
-            lambda: self.client(url, cookie) if cookie else self.client(url),
-            MIN_INTERVAL,
-        )
+        def load() -> Document:
+            return self.client(url, cookie) if cookie else self.client(url)
+
+        doc = self._send(load, MIN_INTERVAL)
+        if (
+            doc.status == 200
+            and not doc.body.strip()
+            and doc.content_type == "text/html"
+        ):
+            # An overloaded portal sometimes answers 200 without a page.
+            sleep(BLANK_PAUSE)
+            doc = self._send(load, MIN_INTERVAL)
+        return doc
 
     def _send(self, load: Callable[[], Document], interval: float) -> Document:
         now = monotonic()

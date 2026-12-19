@@ -512,6 +512,20 @@ def test_kai_uses_public_paging_and_separate_codes_for_matching_titles():
     assert result.items[1].hps is None  # The response does not specify a currency.
 
 
+def test_blank_page_is_requested_once_more(monkeypatch):
+    replies = [b"", HTML]
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return Document(url, replies.pop(0), "text/html")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(runner, "sleep", lambda _: None)
+    assert runner.CrawlSession(LIST).fetch(LIST).body == HTML
+    assert calls == [LIST, LIST]
+
+
 def test_bank_jatim_public_archive_after_empty_front_page(monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
