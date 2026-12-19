@@ -35,13 +35,15 @@ Tidak ada akun vendor saat awal proyek. Gunakan simulasi untuk pengujian login. 
 
 `make autofetch` membaca ulang Excel saat mulai dan memeriksa antrean setiap 30 detik. Lihat `make coverage` untuk hasil terakhir tiap sumber. Jika layanan systemd terpasang, `journalctl --user -u eproc-autofetch.service` menampilkan host, status HTTP halaman awal, hasil pembacaan, dan jumlah paket. HTTP 200 bisa berisi halaman verifikasi atau kerangka aplikasi yang belum memuat daftar.
 
-Pengadaan.com, PLN, dan Vale menggunakan umpan JSON publik hingga lima halaman per daftar. PLN memiliki daftar KHS dan non-KHS. Jika satu daftar gagal, paket yang sudah terbaca tetap disimpan dengan status `partial`. Vale perlu mengembalikan `List: []` dan `Count: 0` untuk mengonfirmasi daftar kosong.
+PLN dan Vale menggunakan umpan JSON publik hingga lima halaman per daftar. PLN memiliki daftar KHS dan non-KHS. Jika satu daftar gagal, paket yang sudah terbaca tetap disimpan dengan status `partial`. Vale perlu mengembalikan `List: []` dan `Count: 0` untuk mengonfirmasi daftar kosong.
 
 InJourney Airports memeriksa lima halaman terbaru dan hingga 15 halaman arsip yang bergilir setiap enam jam. Dari daftar gabungan, hanya pengumuman tender umum yang disimpan. Untuk 150 halaman, satu putaran arsip memerlukan sepuluh siklus jika urutan dan jumlah halaman tetap serta semua permintaan berhasil.
 
 Untuk ANTAM, pekerja membaca [Pengumuman Tender](https://eproc.antam.com/escmextranet/eprocannounce.aspx) dari portal vendor resmi tanpa meneruskan sesi pengguna. Daftar kosong hanya terkonfirmasi jika bagian lelang dan prakualifikasi sama-sama menyatakan tidak ada data. ANTAM menyebutkan bahwa sebagian lelang tidak diumumkan di situs itu.
 
-Pengadaan.com menampilkan hingga 50 baris per halaman. Pekerja mencocokkan ID dan judul sebelum mengambil metode dan lokasi dari detail. InJourney Airports menyediakan PDF melalui tautan sementara. Pekerja menyimpan teks yang terbaca dan memakai alamat daftar sebagai tautan tetap. Kedua sumber ini dibatasi hingga 200 detail dalam 140 detik sejak pengambilan dimulai. Sebagian arsip dan lampiran masih bisa terlewat. Untuk PLN, pekerja juga membaca persyaratan kontrak, kualifikasi penyedia, dan tanggal pengumuman jika tersedia.
+Pengadaan.com menampilkan hingga 50 baris per halaman. Setiap enam jam, pekerja membaca lima halaman terbaru dan hingga 15 halaman arsip yang bergilir. Pada 4.990 halaman, diperlukan 333 siklus (sekitar 83 hari) untuk satu putaran jika isi dan urutan daftar tetap serta semua permintaan berhasil. Pekerja mencocokkan ID dan judul sebelum mengambil metode dan lokasi dari detail.
+
+InJourney Airports menyediakan PDF melalui tautan sementara. Pekerja menyimpan teks yang terbaca dan memakai alamat daftar sebagai tautan tetap. Pengadaan.com dan InJourney dibatasi hingga 200 detail dalam 140 detik sejak pengambilan dimulai. Sebagian arsip dan lampiran masih bisa terlewat. Untuk PLN, pekerja juga membaca persyaratan kontrak, kualifikasi penyedia, dan tanggal pengumuman jika tersedia.
 
 UI, PAL Jaya, dan Lamong Energi memuat bagian daftar berikutnya melalui formulir publik. Pekerja memeriksa tujuan, posisi awal, dan ukuran halaman sebelum mengirim permintaan. Bagian yang digabungkan dihitung sebagai satu halaman pada laporan. Di Universitas Terbuka, penolakan permintaan data oleh server membatalkan konfirmasi daftar kosong meskipun halaman awal memberikan HTTP 200.
 

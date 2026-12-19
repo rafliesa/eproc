@@ -1122,12 +1122,7 @@ def announcements(home: str, fetch: Callable[[str], Document]) -> CheckResult | 
                 break
         except (FetchError, ValueError, KeyError, TypeError, RecursionError):
             break
-        if (
-            home == AIRPORTS
-            and number == 1
-            and type(last) is int
-            and last > recent_pages
-        ):
+        if number == 1 and type(last) is int and last > recent_pages:
             windows = (last - recent_pages + archive_pages - 1) // archive_pages
             cycle = int(time() // CYCLE_SECONDS)
             archive_start = recent_pages + 1 + (cycle % windows) * archive_pages
@@ -1186,6 +1181,11 @@ def announcements(home: str, fetch: Callable[[str], Document]) -> CheckResult | 
             items=list(items.values()),
             pages=pages,
             list_url=home,
-            reason="Pengumuman terbaru terbaca. Detail dan arsip belum diperiksa seluruhnya.",
+            reason=(
+                "Pengumuman terbaru dan sebagian arsip terbaca."
+                if pages > recent_pages
+                else "Pengumuman terbaru terbaca."
+            )
+            + " Detail dan arsip belum diperiksa seluruhnya.",
         )
     return None

@@ -838,6 +838,32 @@ def test_pengadaan_large_page_and_verified_detail():
     assert item.detail_status == "available"
 
 
+def test_pengadaan_rotates_archive_across_consecutive_checks(monkeypatch):
+    import json
+    from urllib.parse import parse_qs, urlsplit
+
+    from app.scraping import feeds
+
+    def fetch(url):
+        query = parse_qs(urlsplit(url).query)
+        assert query["limit"] == ["50"]
+        number = int(query["page"][0])
+        payload = {
+            "meta": {"pagination": {"page": number, "totalPages": 24}},
+            "data": [{"title": f"Tender {number}"}],
+        }
+        return Document(url, json.dumps(payload).encode(), "application/json")
+
+    for cycle, archive in [(0, range(6, 21)), (1, range(21, 25))]:
+        monkeypatch.setattr(feeds, "time", lambda: cycle * feeds.CYCLE_SECONDS)
+        result = feeds.announcements(feeds.PENGADAAN, fetch)
+        expected = [*range(1, 6), *archive]
+        assert [item.title for item in result.items] == [
+            f"Tender {n}" for n in expected
+        ]
+        assert result.pages == len(expected) and result.status == "partial"
+
+
 def test_pengadaan_api_rejects_repeated_pages(monkeypatch):
     import json
 
