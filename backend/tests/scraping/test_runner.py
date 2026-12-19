@@ -867,6 +867,31 @@ def test_pengadaan_api_rejects_repeated_pages(monkeypatch):
     ]
 
 
+def test_injourney_rotates_archive_pages_and_keeps_recent_notices(monkeypatch):
+    import json
+    from urllib.parse import parse_qs, urlsplit
+
+    from app.scraping import feeds
+
+    monkeypatch.setattr(feeds, "time", lambda: 6 * 3600)
+
+    def fetch(url):
+        number = int(parse_qs(urlsplit(url).query).get("page", [1])[0])
+        page = {
+            "current_page": number,
+            "last_page": 24,
+            "data": [{"type": "pengumuman_tender_umum", "title": f"Tender {number}"}],
+        }
+        payload = {"status": True, "data": {"announcements": page}}
+        return Document(url, json.dumps(payload).encode(), "application/json")
+
+    result = feeds.announcements(feeds.AIRPORTS, fetch)
+    assert [item.title for item in result.items] == [
+        f"Tender {page}" for page in [1, 2, 3, 4, 5, 21, 22, 23, 24]
+    ]
+    assert result.pages == 9 and result.status == "partial"
+
+
 def test_injourney_public_api_filters_awards_and_keeps_source_dates(monkeypatch):
     import json
 

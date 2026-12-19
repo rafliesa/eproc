@@ -35,7 +35,9 @@ Tidak ada akun vendor saat awal proyek. Gunakan simulasi untuk pengujian login. 
 
 `make autofetch` membaca ulang Excel saat mulai dan memeriksa antrean setiap 30 detik. Lihat `make coverage` untuk hasil terakhir tiap sumber. Jika layanan systemd terpasang, `journalctl --user -u eproc-autofetch.service` menampilkan host, status HTTP halaman awal, hasil pembacaan, dan jumlah paket. HTTP 200 bisa berisi halaman verifikasi atau kerangka aplikasi yang belum memuat daftar.
 
-Pengadaan.com, InJourney Airports, PLN, dan Vale menggunakan umpan JSON publik hingga lima halaman per daftar. PLN memiliki daftar KHS dan non-KHS. Jika satu daftar gagal, paket yang sudah terbaca tetap disimpan dengan status `partial`. Vale perlu mengembalikan `List: []` dan `Count: 0` untuk mengonfirmasi daftar kosong.
+Pengadaan.com, PLN, dan Vale menggunakan umpan JSON publik hingga lima halaman per daftar. PLN memiliki daftar KHS dan non-KHS. Jika satu daftar gagal, paket yang sudah terbaca tetap disimpan dengan status `partial`. Vale perlu mengembalikan `List: []` dan `Count: 0` untuk mengonfirmasi daftar kosong.
+
+InJourney Airports memeriksa lima halaman terbaru dan hingga 15 halaman arsip yang bergilir setiap enam jam. Dari daftar gabungan, hanya pengumuman tender umum yang disimpan. Untuk 150 halaman, satu putaran arsip memerlukan sepuluh siklus jika urutan dan jumlah halaman tetap serta semua permintaan berhasil.
 
 Untuk ANTAM, pekerja membaca [Pengumuman Tender](https://eproc.antam.com/escmextranet/eprocannounce.aspx) dari portal vendor resmi tanpa meneruskan sesi pengguna. Daftar kosong hanya terkonfirmasi jika bagian lelang dan prakualifikasi sama-sama menyatakan tidak ada data. ANTAM menyebutkan bahwa sebagian lelang tidak diumumkan di situs itu.
 

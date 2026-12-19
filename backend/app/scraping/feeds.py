@@ -5,13 +5,13 @@ import re
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
-from time import monotonic
+from time import monotonic, time
 from urllib.parse import quote, urlencode, urljoin
 
 from app.modules.tender_types import CheckResult, PortalLink, TenderData
 from app.scraping.discovery import EXCLUDE, _pdf_text
 from app.scraping.http_types import Document, FetchError
-from app.scraping.table import _detail_fields, _document, _text, _values
+from app.scraping.table import CYCLE_SECONDS, _detail_fields, _document, _text, _values
 
 CARD_PAGERS = {
     "https://eproc.ui.ac.id/main/index/tender": (
@@ -1092,7 +1092,10 @@ def announcements(home: str, fetch: Callable[[str], Document]) -> CheckResult | 
     details = {}
     deadline = monotonic() + 140
     pages = 0
-    for number in range(1, 6):
+    recent_pages, archive_pages = 5, 15
+    number, stop = 1, recent_pages
+    archive_start = None
+    while number <= stop and monotonic() < deadline:
         try:
             url = endpoint if number == 1 else f"{endpoint}?page={number}"
             if home == PENGADAAN:
@@ -1119,6 +1122,16 @@ def announcements(home: str, fetch: Callable[[str], Document]) -> CheckResult | 
                 break
         except (FetchError, ValueError, KeyError, TypeError, RecursionError):
             break
+        if (
+            home == AIRPORTS
+            and number == 1
+            and type(last) is int
+            and last > recent_pages
+        ):
+            windows = (last - recent_pages + archive_pages - 1) // archive_pages
+            cycle = int(time() // CYCLE_SECONDS)
+            archive_start = recent_pages + 1 + (cycle % windows) * archive_pages
+            stop = min(last, archive_start + archive_pages - 1)
         pages += 1
         for row in rows[:100]:
             if not isinstance(row, dict) or (
@@ -1157,6 +1170,9 @@ def announcements(home: str, fetch: Callable[[str], Document]) -> CheckResult | 
             details[key] = row
         if not rows or last == number:
             break
+        number = (
+            archive_start if number == recent_pages and archive_start else number + 1
+        )
     if items:
         for key, item in list(items.items())[:200]:
             if monotonic() >= deadline:
