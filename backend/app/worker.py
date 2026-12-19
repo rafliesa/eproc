@@ -22,8 +22,10 @@ logger = logging.getLogger(__name__)
 
 def analyse(engine: Engine, settings: AISettings) -> float:
     """Work through due analyses and return how long to wait before the next pass."""
-    with Session(engine) as session, session.begin():
-        linked = link_tenders(session, utc_now())
+    linked = 0
+    if not settings.discovery_only:
+        with Session(engine) as session, session.begin():
+            linked = link_tenders(session, utc_now())
     for _ in range(50):
         outcome = run_analysis(engine, settings, accept_result)
         if outcome == "paused":

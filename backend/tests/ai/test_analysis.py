@@ -85,6 +85,15 @@ def first(client):
     return client.get("/api/tenders").json()["items"][0]
 
 
+def test_discovery_only_never_sends_tender_relevance(database):
+    provider = FakeProvider()
+    save(database)
+    config = AISettings(provider, PRICE, Decimal(500), discovery_only=True)
+    assert run_analysis(database, config, clock=lambda: START) == "idle"
+    assert not provider.requests
+    assert count(database, AIUsage) == 0
+
+
 def test_result_is_reused_until_relevant_text_changes(client, database):
     provider = FakeProvider()
     save(database, hps=1000)

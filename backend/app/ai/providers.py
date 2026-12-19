@@ -179,6 +179,7 @@ class AISettings:
     pricing: Pricing | None
     budget_idr: Decimal
     problem: str | None = None
+    discovery_only: bool = False
 
 
 def _decimal(name: str) -> Decimal | None:
@@ -220,4 +221,9 @@ def load_settings() -> AISettings:
         os.environ.get("AI_MODEL") or "deepseek-flash",
         os.environ.get("AI_BASE_URL") or "https://api.deepseek.com",
     )
-    return AISettings(provider, Pricing(*prices), budget)
+    return AISettings(
+        provider,
+        Pricing(*prices),
+        budget,
+        discovery_only=os.getenv("AI_DISCOVERY_ONLY", "").lower() == "true",
+    )

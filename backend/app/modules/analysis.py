@@ -23,7 +23,14 @@ from app.ai.contract import (
 )
 from app.ai.providers import AISettings, Completion, ProviderError
 from app.ai.redact import redact
-from app.models import AIUsage, Analysis, Tender, TenderAnalysis, TenderVersion
+from app.models import (
+    AIUsage,
+    Analysis,
+    Tender,
+    TenderAnalysis,
+    TenderCheck,
+    TenderVersion,
+)
 from app.modules.tender_types import TenderData
 from app.modules.tenders import JAKARTA, utc_now
 
@@ -150,6 +157,19 @@ def _claim(
     )
     if provider.external:
         statement = statement.where(Analysis.local_only.is_(False))
+    if settings.discovery_only:
+        # Don't pay for obsolete samples when a new parser already recovered the list.
+        latest = (
+            select(TenderCheck.status)
+            .where(
+                TenderCheck.source_id == Analysis.source_id,
+                TenderCheck.is_sample.is_(False),
+            )
+            .order_by(TenderCheck.checked_at.desc())
+            .limit(1)
+            .scalar_subquery()
+        )
+        statement = statement.where(Analysis.task == "discover", latest == "failed")
     analysis = session.scalar(statement)
     if analysis is None:
         return None
