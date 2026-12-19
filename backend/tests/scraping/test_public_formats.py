@@ -99,6 +99,44 @@ def test_large_list_rotates_detail_requests_without_reordering_results(monkeypat
     assert [i.title for i in result.items] == [f"Paket {i}" for i in range(100)]
 
 
+def test_um_rows_keep_their_start_date_and_stored_details(monkeypatch):
+    from app.modules.tender_links import tender_key
+    from app.scraping import table
+
+    home = "https://dpt.um.ac.id/"
+    monkeypatch.setattr(table, "time", lambda: 0)
+    visits = []
+
+    def fetch(url):
+        if url != home:
+            visits.append(url)
+            html = "<dl><dt>Nama Paket</dt><dd>Judul lain</dd><dt>Lokasi</dt><dd>Malang</dd></dl>"
+            return Document(url, html.encode(), "text/html")
+        rows = "".join(
+            f"<tr><td>2026-08-{n:02}</td><td>Pengadaan Server</td><td>Rp9.000.000</td><td>Selesai</td>"
+            f'<td><a href="{home}download_pengumuman/eyJpdiI6{len(visits)}x{n}">Pengumuman</a></td></tr>'
+            for n in range(1, 21)
+        )
+        head = "<tr><td>Mulai</td><td>Nama Paket</td><td>Nilai HPS</td><td>Status</td><td>Aksi</td></tr>"
+        return Document(url, f"<table>{head}{rows}</table>".encode(), "text/html")
+
+    first = discover(home, fetch)
+    assert len(visits) == 20
+    assert {item.title for item in first.items} == {"Pengadaan Server"}
+    marks = [item.evidence["contract"] for item in first.items]
+    assert marks == [f"Mulai 2026-08-{n:02}" for n in range(1, 21)]
+    known = {
+        tender_key(
+            item.official_url, item.title, item.evidence["contract"]
+        ): "available"
+        for item in first.items
+    }
+    assert len(known) == 20
+    visits.append("later visit")
+    discover(home, fetch, known=known)
+    assert 5 <= len(visits) - 21 < 12
+
+
 def test_uns_last_registration_date_is_read():
     home = "https://quotation.integrasi.uns.ac.id/"
     html = f"""<table><tr><th>No</th><th>Nama Paket</th><th>HPS</th><th>Terakhir Pendaftaran</th><th>Status</th></tr>

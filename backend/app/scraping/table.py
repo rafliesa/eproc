@@ -10,6 +10,7 @@ from zlib import crc32
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from app.modules.sources import validate_url
+from app.modules.tender_links import is_sealed, tender_key
 from app.modules.tender_types import CheckResult, TenderData
 
 CYCLE_SECONDS = 6 * 3600
@@ -386,7 +387,7 @@ def _detail_fields(document: LexborHTMLParser) -> dict[str, tuple[str, str]]:
 
 
 def plan_details(
-    urls: Sequence[str | None],
+    keys: Sequence[str | None],
     known: Mapping[str, str],
     leading: int = LEADING_DETAILS,
 ) -> tuple[list[int], dict[int, str]]:
@@ -396,14 +397,14 @@ def plan_details(
     several checks. Every stored detail is read again once per refresh round.
     """
     cycle = int(time() // CYCLE_SECONDS)
-    first = min(leading, len(urls))
+    first = min(leading, len(keys))
     unread, refresh, kept = [], [], {}
-    for index in range(first, len(urls)):
-        url = urls[index]
-        if url is None or url not in known:
+    for index in range(first, len(keys)):
+        key = keys[index]
+        if key is None or key not in known:
             unread.append(index)
-        elif (crc32(url.encode()) - cycle) % REFRESH_CYCLES:
-            kept[index] = known[url]
+        elif (crc32(key.encode()) - cycle) % REFRESH_CYCLES:
+            kept[index] = known[key]
         else:
             refresh.append(index)
     if len(unread) > 75:
@@ -515,22 +516,35 @@ def parse_table(
         if not values.get("title") or not (values.get("code") or detail_url):
             incomplete = True
             continue
+        start = _text(cells[0])
+        if urlsplit(list_url).hostname == "dpt.um.ac.id" and re.fullmatch(
+            r"\d{4}-\d\d-\d\d", start
+        ):
+            # UM tenders a package again under the same title on another date.
+            evidence["contract"] = f"Mulai {start}"
         values.setdefault("source_status", "")
         values.update(official_url=detail_url or list_url, detail_status="unavailable")
         evidence["official_url"] = f"Daftar · {values['official_url']}"
         pending.append((detail_url, values, evidence))
         incomplete |= malformed
 
-    urls = [detail_url for detail_url, _, _ in pending]
-    order, kept = plan(urls) if plan else plan_details(urls, {})
+    keys = [
+        url and tender_key(url, values["title"], evidence.get("contract"))
+        for url, values, evidence in pending
+    ]
+    order, kept = plan(keys) if plan else plan_details(keys, {})
     for index, status in kept.items():
         pending[index][1]["detail_status"] = status
         incomplete |= status != "available"
     for index in order:
         detail_url, values, evidence = pending[index]
+        title, title_evidence = values["title"], evidence["title"]
         detail_complete = bool(
             detail_url and _read_detail(detail_url, load_detail, values, evidence)
         )
+        if detail_url and is_sealed(detail_url):
+            # The list title identifies this tender, also when the detail is not read.
+            values["title"], evidence["title"] = title, title_evidence
         incomplete |= not detail_complete
     items = [TenderData(**values, evidence=evidence) for _, values, evidence in pending]
 

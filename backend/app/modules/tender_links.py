@@ -1,0 +1,31 @@
+"""Recognize a tender when its portal writes a new link on every page load."""
+
+import json
+import re
+
+# Laravel encrypts link parameters with a random value, so the base64 JSON always
+# starts with {"iv": but never repeats.
+SEALED = re.compile(r"eyJpdiI6[A-Za-z0-9+/_-]*(?:=|%3D)*", re.I)
+UNPAD = re.compile(
+    r"(https://eproc\.unpad\.ac\.id/index\.php/home/detail/[^/?#]+)/\d{1,3}"
+)
+
+
+def is_sealed(url: str) -> bool:
+    return SEALED.search(url) is not None
+
+
+def stable_url(url: str) -> str:
+    """Drop the parts that change between visits. The result is only for comparison."""
+    if match := UNPAD.fullmatch(url):
+        return match[1]
+    return SEALED.sub("~", url)
+
+
+def tender_key(url: str, title: str, mark: str | None) -> str:
+    """Name a tender across checks. A sealed link says nothing, so use its list row."""
+    if not is_sealed(url):
+        return stable_url(url)
+    return json.dumps(
+        [stable_url(url), " ".join(title.casefold().split()), mark], ensure_ascii=False
+    )

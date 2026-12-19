@@ -88,6 +88,72 @@ def test_contracts_with_same_title_and_unit_remain_distinct(client, database):
         assert first == second and len(first) == 2
 
 
+def sealed(number):
+    """Build a Laravel link token, which is different on every page load."""
+    from base64 import b64encode
+    from json import dumps
+
+    return b64encode(
+        dumps(
+            {"iv": f"{number}", "value": "x", "mac": "y"}, separators=(",", ":")
+        ).encode()
+    ).decode()
+
+
+def test_changing_link_tokens_do_not_create_new_tenders(client, database):
+    from sqlalchemy import func, select
+
+    from app.models import Tender, TenderVersion
+    from app.modules.tenders import stored_details
+
+    home = "https://dpt.um.ac.id/"
+    sid = client.post("/api/sources", json={"url": home}).json()["id"]
+
+    def visit(number):
+        # The same package was tendered twice, on different dates.
+        return [
+            package(
+                code=None,
+                official_url=f"{home}download_pengumuman/{sealed(number + offset)}",
+                source_status="Selesai",
+                detail_status="available",
+                evidence={"contract": f"Mulai {start}"},
+                links=[
+                    {
+                        "kind": "attachment",
+                        "title": title,
+                        "url": f"{home}files/{sealed(number + offset)}",
+                    }
+                    for title in ("Dokumen", "Hasil")
+                ],
+            )
+            for offset, start in enumerate(["2026-04-04", "2026-04-17"])
+        ]
+
+    check(database, sid, *visit(10))
+    check(database, sid, *reversed(visit(20)), minutes=1)
+    with Session(database) as session:
+        assert session.scalar(select(func.count()).select_from(Tender)) == 2
+        versions = session.scalars(select(TenderVersion)).all()
+        assert len(versions) == 2
+        assert [len(version.payload["links"]) for version in versions] == [2, 2]
+        assert len(stored_details(session, sid, NOW)) == 2
+
+
+def test_unpad_random_link_suffix_is_one_tender(client, database):
+    from sqlalchemy import func, select
+
+    from app.models import Tender
+
+    home = "https://eproc.unpad.ac.id/index.php/home"
+    sid = client.post("/api/sources", json={"url": home}).json()["id"]
+    for minute, suffix in enumerate([0, 7, 10]):
+        item = package(code=None, official_url=f"{home}/detail/McBbB261214/{suffix}")
+        check(database, sid, item, minutes=minute)
+    with Session(database) as session:
+        assert session.scalar(select(func.count()).select_from(Tender)) == 1
+
+
 def test_search_filters_order_and_unknown_values(client, database, frozen_clock):
     left = source(client, "a")
     right = source(client, "b")

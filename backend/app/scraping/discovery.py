@@ -18,6 +18,7 @@ import pymupdf
 from selectolax.lexbor import LexborHTMLParser, LexborNode
 
 from app.modules.sources import validate_url
+from app.modules.tender_links import tender_key
 from app.modules.tender_types import CheckResult, PageSample, PortalLink, TenderData
 from app.scraping.http_types import Document, FetchError
 from app.scraping.rules import RuleCandidate, SourceRule, make_sample
@@ -578,13 +579,13 @@ class _Discovery:
                 return f"<dl><dt>Uraian</dt><dd>{escape(description[1])}</dd></dl>"
         return document.text
 
-    def _plan(self, urls: Sequence[str | None]) -> tuple[list[int], dict[int, str]]:
-        order, kept = plan_details(urls, self.known, self.leading)
-        self.leading = max(0, self.leading - len(urls))
+    def _plan(self, keys: Sequence[str | None]) -> tuple[list[int], dict[int, str]]:
+        order, kept = plan_details(keys, self.known, self.leading)
+        self.leading = max(0, self.leading - len(keys))
         return order, kept
 
     def _articles(self, cards: Sequence[tuple[str, str]]) -> list[TenderData]:
-        order, kept = self._plan([url for _, url in cards])
+        order, kept = self._plan([tender_key(url, title, None) for title, url in cards])
         items = {
             index: _listed(*cards[index], status) for index, status in kept.items()
         }

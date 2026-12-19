@@ -28,9 +28,11 @@ from app.models import (
     TenderVersion,
 )
 from app.modules.sources import validate_url
+from app.modules.tender_links import is_sealed, stable_url, tender_key
 from app.modules.tender_types import (
     CheckResult,
     PortalDate,
+    PortalLink,
     RegistrationStatus,
     TenderData,
     TenderSort,
@@ -45,14 +47,14 @@ def utc_now() -> datetime:
 
 
 def _url_key(url: str) -> str:
-    parsed = urlsplit(url)
+    parsed = urlsplit(stable_url(url))
     parameters = []
     for parameter in parsed.query.split("&"):
         key = unquote_plus(parameter.partition("=")[0]).lower()
         if not key.startswith("utm_") and key not in TRACKING_QUERY_KEYS:
             parameters.append(parameter)
-    stable_url = urlunsplit(parsed._replace(query="&".join(parameters)))
-    return validate_url(stable_url).key
+    query = "&".join(parameters)
+    return validate_url(urlunsplit(parsed._replace(query=query))).key
 
 
 def _identity_key(code: str | None, fallback: str) -> str:
@@ -60,6 +62,11 @@ def _identity_key(code: str | None, fallback: str) -> str:
         f"code:{code.strip()}" if code and code.strip() else f"fallback:{fallback}"
     )
     return sha256(identity.encode()).hexdigest()
+
+
+def _link_key(link: PortalLink) -> tuple[str, str, str]:
+    title = link.title if is_sealed(link.url) else ""
+    return link.kind, stable_url(link.url), title
 
 
 def _merge_data(previous: TenderData | None, observed: TenderData) -> TenderData:
@@ -80,9 +87,9 @@ def _merge_data(previous: TenderData | None, observed: TenderData) -> TenderData
     ):
         confirmed.pop("detail_status")
     # An inaccessible attachment must not erase a previously readable copy.
-    prior = {(link.kind, link.url): link for link in previous.links}
+    prior = {_link_key(link): link for link in previous.links}
     for link in observed.links:
-        key = (link.kind, link.url)
+        key = _link_key(link)
         if not link.text and key in prior:
             link = link.model_copy(update={"text": prior[key].text})
         prior[key] = link
@@ -108,7 +115,11 @@ def _fingerprint(data: TenderData, url_key: str) -> str:
         elif isinstance(value, str):
             substantive[field] = " ".join(value.split())
     if data.links:
-        substantive["links"].sort(key=lambda entry: (entry["kind"], entry["url"]))
+        for entry in substantive["links"]:
+            entry["url"] = stable_url(entry["url"])
+        substantive["links"].sort(
+            key=lambda entry: (entry["kind"], entry["url"], entry["title"])
+        )
     else:
         # Keep the fingerprints of existing records without attachments stable.
         substantive.pop("links")
@@ -202,7 +213,8 @@ def record_check(
     observed_ids: set[str] = set()
     for item, url_key in candidates:
         fallback = url_key
-        if url_key == list_url_key:
+        shared = url_key == list_url_key or is_sealed(item.official_url)
+        if shared:
             fallback = json.dumps(
                 [
                     " ".join(item.title.casefold().split()),
@@ -220,9 +232,7 @@ def record_check(
         identity = _identity_key(code, fallback)
         tender = by_identity.get(identity)
         if tender is None:
-            matches = (
-                by_url[url_key] - {provisional} if url_key != list_url_key else set()
-            )
+            matches = set() if shared else by_url[url_key] - {provisional}
             if code and matches == {identity}:
                 tender = by_identity.get(provisional)
             elif not code and len(matches) == 1:
@@ -284,7 +294,7 @@ def record_check(
 
 
 def stored_details(session: Session, source_id: str, now: datetime) -> dict[str, str]:
-    """Map detail URLs to a settled outcome, leaving out tenders that may still change."""
+    """Map tenders to a settled detail outcome, leaving out those that may change."""
     versions = session.execute(
         select(TenderVersion.payload)
         .join(Tender, Tender.id == TenderVersion.tender_id)
@@ -297,10 +307,11 @@ def stored_details(session: Session, source_id: str, now: datetime) -> dict[str,
         data = TenderData.model_validate(payload)
         state, _ = registration_state(data, now)
         active = state in {"open", "upcoming"}
-        found[data.official_url].add(None if active else data.detail_status)
+        key = tender_key(data.official_url, data.title, data.evidence.get("contract"))
+        found[key].add(None if active else data.detail_status)
     return {
-        url: status
-        for url, (status, *others) in found.items()
+        key: status
+        for key, (status, *others) in found.items()
         if not others and status in {"available", "access_required"}
     }
 
