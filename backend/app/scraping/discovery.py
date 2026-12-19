@@ -146,6 +146,8 @@ def _pagination_url(base: str, href: str) -> str | None:
 
 
 def _next_link(page: LexborHTMLParser, base: str) -> tuple[bool, str | None]:
+    if page.css_first('html[data-eproc-partial="true"]'):
+        return True, None
     for anchor in page.css(
         "a[rel~='next'], link[rel~='next'], a[href], .pagination button"
     ):

@@ -16,6 +16,30 @@ def test_browser_does_not_render_denied_requests():
         render_page(URL, lambda url: Document(url, b"", "text/html", 403))
 
 
+def test_tni_archive_rotates_without_losing_recent_pages(monkeypatch):
+    from app.scraping import browser
+    from app.scraping.discovery import _next_link
+    from app.scraping.table import _document
+
+    url = "https://lpse.tniad.org/eproc4/lelang"
+    html = b"""<table id="tbllelang" class="dataTable"><tbody><tr><td>1</td></tr></tbody></table>
+    <div class="dt-paging"><button id="tbllelang_next" class="dt-paging-button next">Next</button></div>
+    <script>
+    let i=0;
+    function show(n){i=n; document.querySelector('td').textContent=n+1;
+      if(n===12)tbllelang_next.disabled=true;}
+    tbllelang_next.onclick=()=>show(i+1);
+    const page=n=>({draw:()=>show(n)});
+    page.info=()=>({page:i,pages:13});
+    window.jQuery=()=>({DataTable:()=>({page})});
+    </script>"""
+    monkeypatch.setattr(browser, "time", lambda: 6 * 3600)
+    doc = render_page(url, lambda u: Document(u, html, "text/html"))
+    tree = _document(doc.text)
+    assert [cell.text() for cell in tree.css("td")] == ["1", "2", "11", "12", "13"]
+    assert _next_link(tree, url) == (True, None)
+
+
 def test_datatables_stops_when_pages_cycle():
     html = b"""<table id="lots" class="dataTable"><tbody><tr><td>A</td></tr></tbody></table>
         <div class="dt-paging"><button id="lots_next" class="dt-paging-button next">Next</button></div>

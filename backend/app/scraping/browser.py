@@ -3,7 +3,7 @@
 import os
 from collections.abc import Callable, Mapping
 from shutil import which
-from time import monotonic
+from time import monotonic, time
 from urllib.parse import urldefrag, urlsplit
 
 from playwright.sync_api import Error, Page, Route, sync_playwright
@@ -59,6 +59,7 @@ PAGER = """() => {
 
 def _paged_html(page: Page, deadline: float) -> str:
     previous = []
+    skipped = False
     size = 0
     for _ in range(MAX_TABLE_PAGES - 1):
         if monotonic() + 3 >= deadline:
@@ -75,7 +76,27 @@ def _paged_html(page: Page, deadline: float) -> str:
         if size > MAX_HTML // 2 or any(signature == old for old, _ in previous):
             break
         previous.append((signature, rows))
-        page.evaluate(f"() => ({PAGER})()?.button.click()")
+        if (
+            len(previous) == 2
+            and table == "tbllelang"
+            and page.url == "https://lpse.tniad.org/eproc4/lelang"
+        ):
+            # Keep the first two pages fresh and rotate through older notices.
+            skipped = page.evaluate(
+                """([cycle, width]) => {
+                  const api = window.jQuery?.('#tbllelang')?.DataTable?.();
+                  const info = api?.page?.info?.();
+                  if (info?.page !== 1 || !Number.isSafeInteger(info.pages) ||
+                      info.pages <= width + 2) return false;
+                  const offset = cycle % Math.ceil((info.pages - 2) / width);
+                  if (!offset) return false;
+                  api.page(2 + offset * width).draw('page');
+                  return true;
+                }""",
+                [int(time() // (6 * 3600)), MAX_TABLE_PAGES - 2],
+            )
+        if not skipped or len(previous) != 2:
+            page.evaluate(f"() => ({PAGER})()?.button.click()")
         try:
             page.wait_for_function(
                 """([id, old]) => {
@@ -92,8 +113,9 @@ def _paged_html(page: Page, deadline: float) -> str:
         return page.content()
     # Merge into a detached copy so rows cannot trigger live widget events.
     return page.evaluate(
-        """([id, previous]) => {
+        """([id, previous, skipped]) => {
           const copy = document.cloneNode(true);
+          if (skipped) copy.documentElement.setAttribute('data-eproc-partial', 'true');
           const body = copy.getElementById(id)?.tBodies[0];
           if (body) {
             const repeat = previous.some(([text]) => text === body.textContent);
@@ -102,7 +124,7 @@ def _paged_html(page: Page, deadline: float) -> str:
           }
           return copy.documentElement.outerHTML;
         }""",
-        [table, previous],
+        [table, previous, skipped],
     )
 
 

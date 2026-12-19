@@ -71,6 +71,8 @@ Untuk PHC, pekerja mengunduh ulang gambar pada setiap pemeriksaan. Jika isi gamb
 
 Pada beberapa tabel JavaScript, pekerja memilih ukuran halaman terbesar hingga 100 baris. Untuk satu tabel DataTables publik dengan tombol lokal, pekerja dapat membaca hingga sepuluh halaman dan berhenti jika halaman berulang. Jika masih ada halaman lanjutan atau detail yang belum terbaca, hasil tetap `partial`. Bila portal hanya menyediakan dialog, tautan sumber mengarah ke daftar tempat judul ditemukan.
 
+Untuk LPSE TNI AD, dua halaman pertama selalu dibaca. Delapan halaman berikutnya bergilir setiap enam jam. Dengan 14.124 paket dan 100 baris per halaman, satu putaran arsip memerlukan 18 siklus jika jumlah dan urutan paket tetap serta semua permintaan berhasil. Hasil tetap `partial` saat ada halaman yang dilewati.
+
 - Jadwalkan per sumber dengan waktu mulai yang tersebar. Kunci pekerjaan per sumber agar dua siklus tidak menulis bersamaan.
 - Ikuti halaman berikutnya sampai selesai. Deteksi halaman berulang dan simpan posisi lanjut jika proses terputus.
 - Simpan paket dari daftar sebelum memproses detail. Ambil detail baru, berubah, belum lengkap, atau perlu pemeriksaan ulang menjelang tenggat.
