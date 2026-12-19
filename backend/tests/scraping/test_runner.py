@@ -559,6 +559,11 @@ def test_iom_details_leave_out_contact_persons():
     assert item.detail_status == "available"
     assert "04-Nov-2026 18:00" in item.description
     assert "for Medan" in item.description and "Budi" not in item.description
+    from app.modules.tenders import _merge_data
+
+    [later] = feeds.iom_rows(Document(feeds.IOM_UNGM, row.encode(), "text/html"), False)
+    feeds.read_iom_details([later], None, {item.official_url: "available"})
+    assert _merge_data(item, later).description == item.description
 
 
 def test_mrt_marks_login_only_details_after_sampling():

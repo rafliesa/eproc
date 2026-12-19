@@ -69,6 +69,15 @@ def _link_key(link: PortalLink) -> tuple[str, str, str]:
     return link.kind, stable_url(link.url), title
 
 
+def _iom_deadline_only(data: TenderData) -> bool:
+    return (
+        data.organizer == "IOM"
+        and data.official_url.startswith("https://www.ungm.org/Public/Notice/")
+        and (data.description or "").startswith("Tenggat UNGM:")
+        and "\n" not in data.description
+    )
+
+
 def _merge_data(previous: TenderData | None, observed: TenderData) -> TenderData:
     if previous is None:
         return observed
@@ -86,6 +95,14 @@ def _merge_data(previous: TenderData | None, observed: TenderData) -> TenderData
         and previous.detail_status == "available"
     ):
         confirmed.pop("detail_status")
+    # UNGM repeats the deadline on the list, but only the detail has the body.
+    if (
+        _iom_deadline_only(observed)
+        and observed.official_url == previous.official_url
+        and (previous.description or "").startswith("Tenggat UNGM:")
+    ):
+        _, separator, body = previous.description.partition("\n")
+        confirmed["description"] = (observed.description + separator + body)[:12000]
     # An inaccessible attachment must not erase a previously readable copy.
     prior = {_link_key(link): link for link in previous.links}
     for link in observed.links:
@@ -305,6 +322,9 @@ def stored_details(session: Session, source_id: str, now: datetime) -> dict[str,
     found = defaultdict(set)
     for payload in versions:
         data = TenderData.model_validate(payload)
+        if _iom_deadline_only(data):
+            # Older checks sometimes retained only the list deadline.
+            continue
         state, _ = registration_state(data, now)
         active = state in {"open", "upcoming"}
         key = tender_key(data.official_url, data.title, data.evidence.get("contract"))
