@@ -16,6 +16,26 @@ def test_browser_does_not_render_denied_requests():
         render_page(URL, lambda url: Document(url, b"", "text/html", 403))
 
 
+def test_datatables_stops_when_pages_cycle():
+    html = b"""<table id="lots" class="dataTable"><tbody><tr><td>A</td></tr></tbody></table>
+        <div class="dt-paging"><button id="lots_next" class="dt-paging-button next">Next</button></div>
+        <script>lots_next.onclick=()=>{const cell=document.querySelector('td');
+        cell.textContent=cell.textContent==='A'?'B':'A'}</script>"""
+    doc = render_page(URL, lambda url: Document(url, html, "text/html"))
+    assert doc.text.count("<td>A</td>") == doc.text.count("<td>B</td>") == 1
+
+
+def test_datatables_appends_distinct_pages_and_stops_at_disabled_next():
+    html = b"""<div class="dataTables_wrapper"><table id="lots" class="dataTable"><tbody>
+        <tr><td>Pengadaan A</td></tr></tbody></table>
+        <div class="dataTables_paginate"><a id="lots_next" class="paginate_button next" href="#">Next</a></div></div>
+        <script>document.getElementById('lots_next').onclick=function(e){e.preventDefault();
+        document.querySelector('tbody').innerHTML='<tr><td>Pengadaan B</td></tr>';this.classList.add('disabled')}</script>"""
+    doc = render_page(URL, lambda url: Document(url, html, "text/html"))
+    assert doc.text.count("<td>Pengadaan A</td>") == 1
+    assert doc.text.count("<td>Pengadaan B</td>") == 2
+
+
 def test_dynamic_table_uses_only_injected_get_requests():
     if not (
         os.getenv("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")
