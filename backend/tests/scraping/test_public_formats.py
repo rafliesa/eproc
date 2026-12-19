@@ -137,6 +137,16 @@ def test_um_rows_keep_their_start_date_and_stored_details(monkeypatch):
     assert 5 <= len(visits) - 21 < 12
 
 
+def test_embassy_includes_sam_review_notices_only_on_official_host():
+    result = read(
+        "https://id.usembassy.gov/",
+        '<a href="https://sam.gov/opp/123/review">RFQ PR12345678 Cars</a>'
+        '<a href="https://sam.gov.example.org/opp/123/review">RFQ PR99999999 Cars</a>',
+    )
+    assert [item.code for item in result.items] == ["PR12345678"]
+    assert result.status == "partial"
+
+
 def test_uns_last_registration_date_is_read():
     home = "https://quotation.integrasi.uns.ac.id/"
     html = f"""<table><tr><th>No</th><th>Nama Paket</th><th>HPS</th><th>Terakhir Pendaftaran</th><th>Status</th></tr>

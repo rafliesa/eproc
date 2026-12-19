@@ -331,7 +331,10 @@ def _inline_list(page: LexborHTMLParser, url: str) -> list[TenderData]:
     """Read public rows whose details are in a dialog or on another origin."""
     host = urlsplit(url).hostname
     selectors = {
-        "id.usembassy.gov": 'a[href^="https://sam.gov/workspace/contract/opp/"]',
+        "id.usembassy.gov": (
+            'a[href^="https://sam.gov/workspace/contract/opp/"], '
+            'a[href^="https://sam.gov/opp/"][href$="/review"]'
+        ),
         "rapid.kai.id": "#lelangTable tbody .judul",
         "civd.skkmigas.go.id": "#proclist h5.card-title",
         "p2l.simaster.ugm.ac.id": ".panel.bg-primary .font-size-14.font-weight-semibold",
