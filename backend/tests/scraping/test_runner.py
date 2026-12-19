@@ -88,6 +88,25 @@ def test_lamong_pager_accepts_hyphenated_container():
     )
 
 
+def test_ui_pager_reaches_sixth_fragment():
+    from urllib.parse import parse_qs
+
+    from app.scraping import feeds
+
+    url = "https://eproc.ui.ac.id/main/index/tender"
+
+    def fragment(offset):
+        link = f'<a href="main/index/paket_detil/?eid={offset}">Paket {offset}</a>'
+        if offset < 25:
+            link += f"""<a onclick="$.post('paket_json/tender/', {{'page': {offset + 5}, 'content':'tbodyPaketLelang','show':5,'array_serialized':'abc'}}, function(){{}})">&rsaquo;</a>"""
+        return Document(url, link.encode(), "text/html")
+
+    doc = feeds.expand_cards(
+        fragment(0), lambda m, u, b, h: fragment(int(parse_qs(b)[b"page"][0]))
+    )
+    assert "Paket 25" in doc.text
+
+
 def test_ui_pager_uses_only_known_public_post_and_stops_on_repeat():
     from app.scraping import feeds
 

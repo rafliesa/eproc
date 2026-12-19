@@ -33,7 +33,8 @@ def expand_cards(doc: Document, resource: Callable) -> Document:
     path, container, size = CARD_PAGERS[doc.url]
     fragment = doc
     parts = [doc.body]
-    for offset in range(size, min(40, 5 * size), size):
+    size_bytes = len(doc.body)
+    for offset in range(size, 70 * size, size):
         page = _document(fragment.text)
         action = next(
             (
@@ -82,10 +83,12 @@ def expand_cards(doc: Document, resource: Callable) -> Document:
             or fragment.authenticated
             or fragment.content_type != "text/html"
             or fragment.body in parts
+            or size_bytes + len(fragment.body) > 5 * 1024 * 1024
             or not re.search(rb"paket_(?:lelang_)?detil/", fragment.body)
         ):
             break
         parts.append(fragment.body)
+        size_bytes += len(fragment.body)
     return replace(doc, body=b"\n".join(parts))
 
 

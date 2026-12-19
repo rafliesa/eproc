@@ -202,6 +202,29 @@ def _article_fields(page: LexborHTMLParser, base: str, title: str) -> dict:
     return fields
 
 
+def _ui_cards(page: LexborHTMLParser, base: str) -> dict:
+    root = page.css_first("base[href]")
+    relative = _link(base, root.attributes["href"]) if root else base
+    cards = {}
+    for anchor in page.css('a[href*="paket_detil/"]'):
+        target = _link(relative or base, anchor.attributes["href"])
+        if not target:
+            continue
+        fields = {}
+        for node in anchor.css("small"):
+            text = _text(node)
+            for label, field in [
+                ("No. Paket:", "code"),
+                ("Harga Perkiraan Sendiri IDR", "hps"),
+                ("Metode Pengadaan:", "method"),
+                ("Lokasi Pekerjaan:", "location"),
+            ]:
+                if text.startswith(label) and (value := text[len(label) :].strip()):
+                    fields[field] = (label, value)
+        cards[target] = fields
+    return cards
+
+
 def _article_items(page: LexborHTMLParser, base: str) -> Iterator[tuple[str, str]]:
     heading = page.css_first("h1")
     path = re.sub(r"[-_/]", " ", urlsplit(base).path)
@@ -264,6 +287,11 @@ def _article_items(page: LexborHTMLParser, base: str) -> Iterator[tuple[str, str
             continue
         special = (
             bank_jatim
+            or (
+                base == "https://eproc.ui.ac.id/main/index/tender"
+                and "paket_detil/" in href
+                and anchor.css_first("strong")
+            )
             or (urlsplit(base).hostname == "smart.gep.com" and "/Sourcing/Rfx?" in href)
             or "paket_lelang_detil/" in href
         )
@@ -701,7 +729,16 @@ class _Discovery:
             )
             return _Page(document, page, result), routes
         if result.status == "failed":
-            cards = list(islice(_article_items(page, document.url), MAX_ARTICLES + 1))
+            limit = (
+                980
+                if document.url
+                in {
+                    "https://eproc.ui.ac.id/main/index/tender",
+                    "https://eproc.lamongenergi.co.id/",
+                }
+                else MAX_ARTICLES
+            )
+            cards = list(islice(_article_items(page, document.url), limit + 1))
             if not cards and follow_routes:
                 routes = list(
                     islice(
@@ -710,9 +747,21 @@ class _Discovery:
                 )
             if not routes:
                 article_items = [
-                    self._article(title, target)
-                    for title, target in cards[:MAX_ARTICLES]
+                    self._article(title, target) for title, target in cards[:limit]
                 ]
+                if document.url == "https://eproc.ui.ac.id/main/index/tender":
+                    metadata = _ui_cards(page, document.url)
+                    for item in article_items:
+                        fields = {
+                            field: pair
+                            for field, pair in metadata.get(
+                                item.official_url, {}
+                            ).items()
+                            if not getattr(item, field)
+                        }
+                        values, _ = _values(fields, "Daftar", item.evidence)
+                        for field, value in values.items():
+                            setattr(item, field, value)
                 heading = page.css_first("article h1, .entry-content h1, main h1")
                 title = _text(heading) if heading is not None else ""
                 if (
@@ -743,7 +792,7 @@ class _Discovery:
                         and len(page.css(".notice-table[data-noticeid]")) >= 15
                     )
                     complete = (
-                        len(cards) <= MAX_ARTICLES
+                        len(cards) <= limit
                         and not full_batch
                         and all(
                             item.detail_status == "available" for item in article_items

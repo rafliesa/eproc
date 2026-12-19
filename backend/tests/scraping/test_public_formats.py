@@ -155,6 +155,21 @@ def test_unair_inline_detail_keeps_hps_separate_from_contract():
     )
 
 
+def test_ui_preserves_card_fields_when_detail_temporarily_unavailable():
+    result = read(
+        "https://eproc.ui.ac.id/main/index/tender",
+        """<a href="/main/index/paket_detil/?eid=2"><small>No. Paket: UI/2</small><strong>Perawatan gedung kampus</strong><small>Harga Perkiraan Sendiri IDR 444.275.780</small><small>Metode Pengadaan: Tender Cepat</small><small>Lokasi Pekerjaan: Depok</small></a>""",
+    )
+    item = result.items[0]
+    assert (item.code, item.hps, item.method, item.location) == (
+        "UI/2",
+        444275780,
+        "Tender Cepat",
+        "Depok",
+    )
+    assert result.status == "partial"
+
+
 def test_ungm_page_heading_is_not_a_procurement_notice():
     result = read(
         "https://www.ungm.org/Public/Notice",
