@@ -390,6 +390,8 @@ def plan_details(
     keys: Sequence[str | None],
     known: Mapping[str, str],
     leading: int = LEADING_DETAILS,
+    *,
+    rotate_all_unread: bool = False,
 ) -> tuple[list[int], dict[int, str]]:
     """Choose which rows to open now and which keep the status of a stored detail.
 
@@ -407,12 +409,13 @@ def plan_details(
             kept[index] = known[key]
         else:
             refresh.append(index)
-    if len(unread) > 75:
+    if len(unread) > (10 if rotate_all_unread else 75):
         # Newest rows come first. Among the rest, rows that always fail must not
         # starve the ones behind them.
-        newest, older = unread[:15], unread[15:]
-        windows = (len(older) + 19) // 20
-        start = 20 * (cycle % windows)
+        keep, step = (0, 10) if rotate_all_unread else (15, 20)
+        newest, older = unread[:keep], unread[keep:]
+        windows = (len(older) + step - 1) // step
+        start = step * (cycle % windows)
         unread = newest + older[start:] + older[:start]
     return [*range(first), *unread, *refresh], kept
 

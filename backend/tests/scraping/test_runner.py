@@ -526,6 +526,46 @@ def test_blank_page_is_requested_once_more(monkeypatch):
     assert calls == [LIST, LIST]
 
 
+def test_bank_jatim_moves_on_from_blank_detail_and_still_retries_list(monkeypatch):
+    home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        return Document(url, b"", "text/html")
+
+    monkeypatch.setattr(runner, "SafeFetcher", lambda _: fetch)
+    monkeypatch.setattr(runner, "sleep", lambda _: None)
+    session = runner.CrawlSession(home)
+    detail = f"{home}/pengadaan-lift"
+    session.fetch(home)
+    session.fetch(detail)
+    assert calls == [home, home, detail]
+
+
+def test_bank_jatim_rotates_unread_details_even_when_budget_is_small(monkeypatch):
+    from app.scraping import table
+
+    home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+    markup = "".join(
+        f'<a href="{home}/paket-{n}">Pengadaan perangkat kantor {n}</a>'
+        for n in range(35)
+    ).encode()
+    monkeypatch.setattr(table, "time", lambda: table.CYCLE_SECONDS)
+    opened = []
+
+    def fetch(url):
+        if url == home:
+            return Document(url, markup, "text/html")
+        if len(opened) < 6:
+            opened.append(url)
+        raise FetchError("fetch_timeout")
+
+    result = runner.discover(home, fetch)
+    assert opened == [f"{home}/paket-{n}" for n in [0, 1, 2, 3, 4, 15]]
+    assert len(result.items) == 35 and result.status == "partial"
+
+
 def test_article_list_is_not_cut_at_forty():
     home = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
     html = "".join(

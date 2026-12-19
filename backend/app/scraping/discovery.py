@@ -49,6 +49,7 @@ MAX_ARTICLES = 40
 MAX_CARDS = 980
 MAX_PDF_PAGES = 15
 MAX_TEXT = 12_000
+BANK_JATIM = "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
 OCR_DATA = Path.home() / ".local/share/eproc/tessdata"
 HTML_TYPES = {"text/html", "application/xhtml+xml"}
 LIST_LINK = re.compile(
@@ -585,7 +586,12 @@ class _Discovery:
         return document.text
 
     def _plan(self, keys: Sequence[str | None]) -> tuple[list[int], dict[int, str]]:
-        order, kept = plan_details(keys, self.known, self.leading)
+        order, kept = plan_details(
+            keys,
+            self.known,
+            self.leading,
+            rotate_all_unread=self.origin[1] == "www.bankjatim.co.id",
+        )
         self.leading = max(0, self.leading - len(keys))
         return order, kept
 
@@ -616,9 +622,7 @@ class _Discovery:
             _article_fields(page, document.url, title), "Artikel", item.evidence
         )
         values.pop("title", None)
-        if not values.get("description") and document.url.startswith(
-            "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan/"
-        ):
+        if not values.get("description") and document.url.startswith(BANK_JATIM + "/"):
             frame = page.css_first('iframe[src*="/files/pengumuman/"]')
             if (
                 frame

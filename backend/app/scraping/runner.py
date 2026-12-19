@@ -14,7 +14,7 @@ from app.modules.portal_access import PortalAccess
 from app.modules.tender_types import CheckResult
 from app.scraping import feeds
 from app.scraping.browser import render_page
-from app.scraping.discovery import HTML_TYPES, discover
+from app.scraping.discovery import BANK_JATIM, HTML_TYPES, discover
 from app.scraping.http_types import Document, FetchError
 from app.scraping.rules import RuleCandidate
 from app.scraping.table import _access_required, _document, _verification_required
@@ -216,10 +216,15 @@ class CrawlSession:
             return self.client(url, cookie) if cookie else self.client(url)
 
         doc = self._send(load, MIN_INTERVAL)
+        # Rotate past empty Bank Jatim articles; still retry the public lists.
+        bank_article = url.startswith(BANK_JATIM + "/") and not url.startswith(
+            BANK_JATIM + "/archive/"
+        )
         if (
             doc.status == 200
             and not doc.body.strip()
             and doc.content_type == "text/html"
+            and not bank_article
         ):
             # An overloaded portal sometimes answers 200 without a page.
             sleep(BLANK_PAUSE)
@@ -335,7 +340,7 @@ def check_portal(
         ):
             result = _iom_alternative(known or {}) or result
         if (
-            url == "https://www.bankjatim.co.id/id/informasi/lelang-pengadaan"
+            url == BANK_JATIM
             and access is None
             and result.status == "failed"
             and not result.items
