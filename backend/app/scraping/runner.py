@@ -63,7 +63,12 @@ class CrawlSession:
                 if (
                     self.access is not None
                     or self.origin != "phc.co.id"
-                    or not url.startswith("https://phc.co.id/images/")
+                    or not url.startswith(
+                        (
+                            "https://phc.co.id/images/",
+                            "https://phc.co.id/news-room/procurement/",
+                        )
+                    )
                     or str(transient)
                     not in {
                         "fetch_timeout",

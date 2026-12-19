@@ -1,3 +1,5 @@
+import pytest
+
 from app.scraping import runner
 from app.scraping.http_types import Document, FetchError
 
@@ -369,8 +371,14 @@ def test_bank_jatim_public_archive_after_empty_front_page(monkeypatch):
     )
 
 
-def test_phc_retries_transient_scan_timeout_once(monkeypatch):
-    url = "https://phc.co.id/images/pengadaan.jpg"
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://phc.co.id/images/pengadaan.jpg",
+        "https://phc.co.id/news-room/procurement/tender",
+    ],
+)
+def test_phc_retries_transient_scan_timeout_once(monkeypatch, url):
     calls = []
 
     def fetch(target):
