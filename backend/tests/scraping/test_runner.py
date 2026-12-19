@@ -256,6 +256,29 @@ def test_ntb_filters_awards_and_reads_article_text_from_public_feed():
     assert result.items[0].description == "Pengiriman ke kantor cabang Mataram"
 
 
+def test_mrt_follows_archive_to_reported_end_and_keeps_stage():
+    import json
+    from urllib.parse import parse_qs
+
+    from app.scraping import feeds
+
+    initial = Document(
+        feeds.MRT, b'<meta name="csrf-token" content="test">', "text/html"
+    )
+
+    def resource(method, url, body, headers):
+        page = int(parse_qs(body)[b"page"][0])
+        assert page <= 6
+        html = f'<a href="/announcement/detail/{page}"><div class="pi-card-title">Pengadaan rel</div><div class="sec-content">01 Dec 2026 - 15 Dec 2026</div><div class="sec-content">Submission Proposal</div></a>'
+        return Document(
+            url, json.dumps(dict(html=html, maxpage=6)).encode(), "text/html"
+        )
+
+    result = feeds.mrt_announcements(initial, resource)
+    assert result.pages == 6 and len(result.items) == 6
+    assert "Submission Proposal" in result.items[-1].description
+
+
 def test_mrt_reads_public_cards_strips_tokens_and_keeps_first_page_on_error():
     import json
 

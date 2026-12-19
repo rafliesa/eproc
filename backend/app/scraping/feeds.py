@@ -284,7 +284,8 @@ def mrt_announcements(initial: Document, resource: Callable) -> CheckResult | No
         return None
     items = {}
     pages = 0
-    for number in range(1, 6):
+    last = 5
+    for number in range(1, 41):
         body = urlencode(
             {
                 "_token": token.attributes["content"],
@@ -309,6 +310,8 @@ def mrt_announcements(initial: Document, resource: Callable) -> CheckResult | No
             data = json.loads(doc.body)
             if not isinstance(data["html"], str):
                 break
+            if number == 1 and type(data.get("maxpage")) is int and data["maxpage"] > 0:
+                last = min(40, data["maxpage"])
             page = _document(data["html"])
         except (FetchError, TypeError, KeyError, ValueError, RecursionError):
             break
@@ -332,6 +335,9 @@ def mrt_announcements(initial: Document, resource: Callable) -> CheckResult | No
                 start, end = _text(period).split(" - ", 1)
                 fields["registration_start"] = ("Awal pendaftaran", start)
                 fields["registration_end"] = ("Akhir pendaftaran", end)
+            sections = card.css(".sec-content")
+            if len(sections) == 2 and (stage := _text(sections[1])):
+                fields["description"] = ("Tahap", f"Tahap: {stage[:250]}")
             evidence = {"official_url": f"Daftar · {url}"}
             values, _ = _values(fields, "Daftar", evidence)
             if not values.get("title"):
@@ -346,7 +352,7 @@ def mrt_announcements(initial: Document, resource: Callable) -> CheckResult | No
         if len(items) == prior:
             break
         pages += 1
-        if number == data.get("maxpage"):
+        if number >= last or number == data.get("maxpage"):
             break
     if items:
         return CheckResult(
