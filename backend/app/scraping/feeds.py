@@ -158,6 +158,90 @@ def iom_rows(doc: Document, active: bool) -> list[TenderData]:
     return items
 
 
+BI = "https://www.bi.go.id/id/layanan/lelang-jasa-barang/default.aspx"
+BI_RANGE = re.compile(r"Menampilkan (\d{1,6})\s*[–-]\s*(\d{1,6}) dari (\d{1,6}) data")
+
+
+def _bi_rows(page) -> tuple[list[str], tuple[int, int, int]] | None:
+    """Return the announcement rows and their position. Later tables hold history."""
+    note = page.css_first(".paging-info p")
+    position = BI_RANGE.search(_text(note)) if note else None
+    table = next(
+        (
+            table
+            for table in page.css("table")
+            if [_text(cell) for cell in table.css("th")][:2]
+            == ["Tanggal Pengumuman", "Nama Perkerjaan"]
+        ),
+        None,
+    )
+    if position is None or table is None:
+        return None
+    rows = [row.html for row in table.css("tr") if row.css_first("td")]
+    first, last, total = map(int, position.groups())
+    if last - first + 1 != len(rows) or not last <= total <= 5000:
+        return None
+    return rows, (first, last, total)
+
+
+def expand_bi(doc: Document, resource: Callable) -> Document:
+    """Follow the visitor's page size and next buttons, which submit the page's form."""
+    found = _bi_rows(page := _document(doc.text))
+    if found is None:
+        return doc
+    rows, (_, last, total) = found
+    size = page.css_first('select[name$="$ddlPageSize"]')
+    button = None
+    while last < total and size is not None:
+        fields = {
+            node.attributes["name"]: node.attributes.get("value") or ""
+            for node in page.css("form input[name]")
+            if node.attributes.get("type") in {"hidden", "text"}
+        }
+        for select in page.css("form select[name]"):
+            option = select.css_first("option[selected]") or select.css_first("option")
+            if option is not None:
+                fields[select.attributes["name"]] = option.attributes.get("value") or ""
+        fields[size.attributes["name"]] = "100"
+        fields["__EVENTTARGET"] = "" if button else size.attributes["name"]
+        if button:
+            fields.update({f"{button}.x": "1", f"{button}.y": "1"})
+        try:
+            reply = resource(
+                "POST",
+                BI,
+                urlencode(fields).encode(),
+                {"Content-Type": "application/x-www-form-urlencoded"},
+            )
+        except FetchError:
+            break
+        if (
+            reply.status != 200
+            or reply.authenticated
+            or reply.content_type != "text/html"
+        ):
+            break
+        found = _bi_rows(page := _document(reply.text))
+        if found is None or found[1][2] != total:
+            break
+        more, (first, end, _) = found
+        if first != (last + 1 if button else 1):
+            break
+        rows, last = (rows + more if button else more), end
+        following = page.css_first('.pagination input.next[name*="DataPager"]')
+        if following is None:
+            break
+        button = following.attributes["name"]
+    heads = "Tanggal Pengumuman,Nama Perkerjaan,Batas Akhir Pendaftaran,Status,Hits"
+    header = "".join(f"<th>{name}</th>" for name in heads.split(","))
+    # An unusable next link keeps a shortened list partial.
+    more = "" if last == total else '<a rel="next" href="javascript:void(0)">Next</a>'
+    return replace(
+        doc,
+        body=f"<table><tr>{header}</tr>{''.join(rows)}</table>{more}".encode(),
+    )
+
+
 KAI = "https://rapid.kai.id/kai/portal.promise#lelangTable"
 MRT = "https://eproc.jakartamrt.co.id/announcement"
 NTB = "https://www.bankntbsyariah.co.id/posts?slug=lelang-pengadaan&page=Lelang%20Pengadaan"

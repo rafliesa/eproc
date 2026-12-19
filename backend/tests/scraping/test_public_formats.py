@@ -95,7 +95,7 @@ def test_large_list_rotates_detail_requests_without_reordering_results(monkeypat
         return "<dl><dt>Lokasi</dt><dd>Padang</dd></dl>"
 
     result = table.parse_table(html, "https://siepbj.unp.ac.id/site/home", load)
-    assert calls[:6] == ["0", "1", "2", "3", "4", "25"]
+    assert calls[:21] == [*map(str, range(20)), "40"]
     assert [i.title for i in result.items] == [f"Paket {i}" for i in range(100)]
 
 

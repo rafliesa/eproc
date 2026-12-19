@@ -406,10 +406,12 @@ def plan_details(
         else:
             refresh.append(index)
     if len(unread) > 75:
-        # Rows that always fail must not starve the ones behind them.
-        windows = (len(unread) + 19) // 20
+        # Newest rows come first. Among the rest, rows that always fail must not
+        # starve the ones behind them.
+        newest, older = unread[:15], unread[15:]
+        windows = (len(older) + 19) // 20
         start = 20 * (cycle % windows)
-        unread = unread[start:] + unread[:start]
+        unread = newest + older[start:] + older[:start]
     return [*range(first), *unread, *refresh], kept
 
 

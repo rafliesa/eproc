@@ -85,6 +85,70 @@ def test_iom_fallback_uses_new_session_and_filters_country_and_agency(monkeypatc
     ].official_url.endswith("/11")
 
 
+def bi_page(first, last, total):
+    rows = "".join(
+        f'<tr><td>15 Des 2026</td><td><a href="/id/layanan/lelang-jasa-barang/announcement/Pages/{n}.aspx">Pengadaan {n}</a></td>'
+        "<td>23 Des 2026</td><td>Open</td><td>9</td></tr>"
+        for n in range(first, last + 1)
+    )
+    return f"""<form action="./default.aspx"><input type="hidden" name="__VIEWSTATE" value="v{first}">
+    <input type="hidden" name="__EVENTTARGET" value=""><input type="submit" name="cari" value="Cari">
+    <select name="a$ctl00$ddlPageSize"><option value="10" selected>10</option><option value="100">100</option></select>
+    <table><tr><th>Tanggal Pengumuman</th><th>Nama Perkerjaan</th><th>Batas Akhir Pendaftaran</th><th>Status</th><th>Hits</th></tr>{rows}</table>
+    <div class="paging-info"><p>Menampilkan {first}–{last} dari {total} data</p></div>
+    <span class="pagination"><input type="image" class="next" name="a$ctl00$DataPagerListViewArticle$ctl02$ctl00"></span></form>"""
+
+
+def test_bi_follows_public_postbacks_until_every_row_is_listed():
+    from urllib.parse import parse_qs
+
+    from app.scraping import feeds
+
+    sent = []
+
+    def resource(method, url, body, headers):
+        assert method == "POST" and url == feeds.BI
+        form = parse_qs(body.decode(), keep_blank_values=True)
+        assert "cari" not in form
+        assert form["a$ctl00$ddlPageSize"] == ["100"]
+        sent.append((form["__VIEWSTATE"][0], form["__EVENTTARGET"][0]))
+        if len(sent) == 1:
+            return Document(url, bi_page(1, 100, 130).encode(), "text/html")
+        assert "a$ctl00$DataPagerListViewArticle$ctl02$ctl00.x" in form
+        return Document(url, bi_page(101, 130, 130).encode(), "text/html")
+
+    initial = Document(feeds.BI, bi_page(1, 10, 130).encode(), "text/html")
+    page = feeds.expand_bi(initial, resource)
+    assert sent == [("v1", "a$ctl00$ddlPageSize"), ("v1", "")]
+    detail = b"<dl><dt>Lokasi</dt><dd>Jakarta</dd></dl>"
+    result = runner.discover(
+        feeds.BI,
+        lambda url: page if url == feeds.BI else Document(url, detail, "text/html"),
+    )
+    assert len(result.items) == 130 and result.status == "complete"
+    assert str(result.items[0].registration_end) == "2026-12-23"
+
+
+def test_bi_keeps_a_partial_list_when_a_later_page_fails():
+    from app.scraping import feeds
+
+    replies = iter([bi_page(1, 100, 130)])
+
+    def resource(method, url, body, headers):
+        if reply := next(replies, None):
+            return Document(url, reply.encode(), "text/html")
+        raise FetchError("fetch_timeout")
+
+    initial = Document(feeds.BI, bi_page(1, 10, 130).encode(), "text/html")
+    page = feeds.expand_bi(initial, resource)
+    detail = b"<dl><dt>Lokasi</dt><dd>Jakarta</dd></dl>"
+    result = runner.discover(
+        feeds.BI,
+        lambda url: page if url == feeds.BI else Document(url, detail, "text/html"),
+    )
+    assert len(result.items) == 100 and result.status == "partial"
+
+
 def test_ut_rejected_api_prevents_false_empty(monkeypatch):
     class Public:
         def check_resource(self, method, url):

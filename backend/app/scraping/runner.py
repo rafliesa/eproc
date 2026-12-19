@@ -412,6 +412,8 @@ def _check(
             and (result := feeds.ancol_announcements(session.resource))
         ):
             return result
+        if session.initial.url == feeds.BI:
+            session.initial = feeds.expand_bi(session.initial, session.resource)
         if session.initial.url == feeds.MRT and (
             result := feeds.mrt_announcements(session.initial, session.resource)
         ):
