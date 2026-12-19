@@ -2,7 +2,9 @@
 
 Pemantau peluang pengadaan untuk satu pengguna internal PT Kharisma Cipta Kreasi. Tujuannya agar pengguna bisa menemukan tender yang sesuai, memeriksa batas pendaftaran, lalu membuka pengumuman resmi dari satu tempat.
 
-**Tahap 5 · Rekomendasi** — Penilaian relevansi dengan batas biaya. Masuk dengan kata sandi internal. Impor sumber dari Excel atau tambahkan URL. Aplikasi menyimpan pekerjaan pemeriksaan di PostgreSQL. Daftar, detail dan hasil terakhir tetap tersedia ketika pekerja berhenti. Cakupan portal nyata masih perlu diuji.
+**Pemantauan otomatis dari URL.** Di halaman **Sumber**, pilih **Tambah URL** dan masukkan tautan daftar tender publik. Pekerja mencoba menemukan daftar, menyimpan paket, lalu memeriksa tender baru dan perubahan setiap enam jam. Daftar, detail dan hasil terakhir tetap tersedia di PostgreSQL ketika pekerja berhenti.
+
+Portal dengan struktur yang dikenali dapat dipantau tanpa kode khusus per domain. Periksa status sumber untuk mengetahui bagian yang belum terbaca. Lihat [uji penambahan URL](docs/pengembangan/pengujian.md#uji-url-baru) dan [hasil 54 portal nyata](docs/sumber/hasil-2026-12-19.md).
 
 ## Menjalankan aplikasi lokal
 

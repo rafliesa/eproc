@@ -48,4 +48,16 @@ U-01 sampai U-16, U-20 dan U-21 telah diuji secara lokal pada tahap 1 sampai 5. 
 
 ## Bukti pelaksanaan
 
+### Uji URL baru
+
+Pada 19 Desember 2026, `make lint` dan `make test` lulus (278 tes backend dan 26 tes frontend). Untuk mengulang, jalankan kedua perintah dari akar repositori. `make test` memakai basis data uji terpisah.
+
+Dalam [uji integrasi](../../backend/tests/test_pipeline.py), `test_added_portal_picks_up_new_rows_and_changes_after_layout_update` memakai API aplikasi, antrean PostgreSQL dan pekerja dengan respons HTTP simulasi. Domain contoh tidak memiliki adaptor khusus.
+
+1. `POST /api/sources` mengembalikan `201`. Status sumber menjadi `queued`. Pekerja mengikuti `Open tenders` dan menyimpan T1 dengan lokasi Jakarta.
+2. Waktu uji dimajukan tujuh jam agar jadwal berikutnya jatuh tempo. Portal mengganti label kolom ke bahasa Indonesia, membalik urutannya, mengubah lokasi T1 dan menambah T2.
+3. `GET /api/tenders` mengembalikan tepat dua paket. T1 mempertahankan ID dan lokasinya menjadi Bandung. T2 berlokasi di Solo.
+
+[Uji antrean detail](../../backend/tests/scraping/test_public_formats.py) memeriksa pembaruan paket lama saat banyak detail belum terbaca. [Laporan portal nyata](../sumber/hasil-2026-12-19.md) mencakup pembaca generik dan adaptor khusus sehingga angkanya tidak mengukur tingkat keberhasilan pada domain baru.
+
 Untuk tiap pelaksanaan, catat ID, tanggal, lingkungan, data uji, langkah atau perintah, hasil aktual, dan status lulus, gagal, atau belum diuji. Hindari menyimpan token, cookie, atau isi dokumen privat dalam bukti uji.

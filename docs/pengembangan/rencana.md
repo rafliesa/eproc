@@ -16,6 +16,14 @@ Gunakan [papan tugas Agent Swarm](../agents/task-board.md) untuk melihat penangg
 | 6. Kesiapan operasional | Uji setiap sumber yang dapat diakses, kumpulkan bukti cakupan, uji beban dan pemulihan dengan [Compose lengkap](../operasi/lingkungan.md) pada lingkungan setara VPS. | U-17, U-18, U-22. Nyatakan sumber yang masih terbatas serta alasan dan hasil pengukuran. |
 | Opsional. Kualifikasi | Cocokkan persyaratan paket terpilih dengan fakta profil yang disetujui. | U-19 setelah batas privasi dan biaya ditetapkan. |
 
+## Prioritas per 19 Desember 2026
+
+Target utama adalah pemantauan otomatis setelah pengguna menambahkan URL. Gunakan 54 sumber awal sebagai sampel untuk menguji beragam struktur. Keberhasilan pada seluruh inventaris tidak menjadi prasyarat untuk menerima URL baru.
+
+1. Ulangi [uji URL baru](pengujian.md#uji-url-baru) pada domain publik yang belum memiliki adaptor. Catat hasil awal dan pemeriksaan terjadwal berikutnya, termasuk identitas paket dan perubahan yang dapat dikonfirmasi di portal.
+2. Tambahkan pembacaan daftar JSON publik generik untuk portal dinamis. Uji juga respons yang tidak berisi tender agar tidak menghasilkan paket palsu.
+3. Uji perubahan struktur yang membuat aturan lama gagal. Pastikan data terakhir tetap tersedia dan aturan pengganti lolos validasi sebelum digunakan.
+
 ## Urutan sampel portal
 
 Mulai dengan data uji lokal yang mewakili tabel UB atau UPI. Lanjutkan ke artikel dan tautan lampiran TMII, daftar terpisah Pulo Mas Jaya, halaman dinamis Ancol atau Pelindo, dan detail terbatas MRT. Gunakan kasus UNS untuk menguji perbedaan status daftar dan detail. Lihat [inventaris](../sumber/inventaris.md) untuk referensi URL asli.

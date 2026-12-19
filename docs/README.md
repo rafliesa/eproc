@@ -10,6 +10,8 @@
 | Bagaimana pengguna menemukan dan memeriksa peluang? | [Panduan antarmuka](produk/antarmuka.md) |
 | Dari mana daftar portal berasal? | [Inventaris sumber](sumber/inventaris.md) |
 | Bagaimana URL menjadi daftar tender yang dapat diperiksa? | [Pengambilan tender](sumber/pengambilan.md) |
+| Apa yang sudah terbukti saat domain baru ditambahkan? | [Uji URL baru](pengembangan/pengujian.md#uji-url-baru) |
+| Portal mana yang sudah terbaca dan apa kendalanya? | [Hasil 19 Desember 2026](sumber/hasil-2026-12-19.md) |
 | Komponen mana yang bertanggung jawab atas setiap proses? | [Arsitektur](teknis/arsitektur.md) |
 | Teknologi dan alat apa yang digunakan? | [Stack teknologi](teknis/stack.md) |
 | Bagaimana mengidentifikasi paket, perubahan, dan tenggat? | [Model data](teknis/model-data.md) |

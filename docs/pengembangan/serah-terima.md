@@ -2,16 +2,18 @@
 
 [Beranda](../../README.md) · [Indeks](../README.md) · [Keputusan](keputusan.md) · [Rencana](rencana.md)
 
-## Posisi terakhir — 17 Desember 2026
+## Posisi terakhir — 19 Desember 2026
 
 | Bagian | Kondisi |
 | --- | --- |
 | Tahap | Tahap 1 sampai 5 lulus pengujian lokal. [README](../../README.md) memuat langkah penyiapan. [Panduan lingkungan](../operasi/lingkungan.md) memuat versi dan perintah tanpa Make. |
 | Masukan | [Data.xlsx](../../Data/Data.xlsx) dibaca dari server. Teks sel menjadi URL sumber. B34 dilaporkan dan dilewati. [Inventaris](../sumber/inventaris.md) memuat pembanding. |
 | Hasil | [API](../../backend/openapi.json) dan [halaman Sumber](../../frontend/src/features/sources/SourcesPage.tsx) mendukung impor, daftar dan penambahan URL. Kunci unik PostgreSQL mencegah duplikasi. |
-| Batas | Pengambilan diuji dengan portal simulasi. Pekerja nyata belum dijalankan pada inventaris. Akses vendor belum diuji dengan akun asli. Adaptor DeepSeek baru diuji dengan respons tiruan. Deployment belum tersedia. Gunakan hanya secara lokal. |
+| Pemantauan | Layanan lokal `eproc-autofetch.service` aktif dan diaktifkan untuk mulai otomatis. DeepSeek hanya untuk usulan aturan dengan anggaran Rp1.000 per bulan. |
+| Bukti | [Uji URL baru](pengujian.md#uji-url-baru) lulus dengan domain simulasi. [Pemeriksaan nyata](../sumber/hasil-2026-12-19.md) mencatat 7.700 paket pada 54 sumber: 16 lengkap, 30 parsial, 7 memerlukan akses dan 1 gagal. |
+| Batas | Belum ada verifikasi dua siklus pada domain nyata baru tanpa adaptor. Pengujian akun vendor asli dan kesiapan VPS masih terbuka. |
 | Koordinasi | Ikuti [papan tugas](../agents/task-board.md) dan [commit atomik berbahasa Inggris](commit.md). Gunakan GPT Sol untuk subagen sesuai preferensi pengguna. Jika Sol tidak tersedia, sampaikan keterbatasan sebelum mengganti model. |
-| Langkah berikutnya | Tahap 6. Compose lengkap, Nginx, cadangan, pemulihan dan uji beban 54 sumber. |
+| Langkah berikutnya | Uji URL publik baru tanpa adaptor, lalu perluas penemuan daftar JSON dan uji pemulihan saat struktur halaman berubah. Lihat [rencana](rencana.md). |
 
 ## Bukti tahap 5
 

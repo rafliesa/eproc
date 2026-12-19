@@ -10,6 +10,10 @@ Pertahankan URL asli yang aman. Untuk mendeteksi duplikat, rapikan spasi luar se
 
 ## 2. Temukan dan validasi daftar
 
+Untuk domain baru, utamakan URL daftar publik. Jika yang tersedia hanya beranda, pekerja dapat mengikuti tautan seperti `Open tenders` atau `Daftar Lelang`. Pembaca tabel mengenali kolom berdasarkan label, misalnya `Tender ID` dan `Kode Paket`, sehingga urutan kolom boleh berubah. [Uji URL baru](../pengembangan/pengujian.md#uji-url-baru) menunjukkan contoh dua siklus.
+
+Browser dapat membaca daftar yang muncul setelah JavaScript berjalan. Jika data hanya tersedia lewat API JSON dengan struktur yang belum dikenal, pembaca generik belum dapat memetakannya secara otomatis. Portal tertentu sudah memiliki pembaca API khusus.
+
 1. Periksa alamat dan tujuan pengalihan sesuai [aturan akses](../operasi/keamanan.md). Gunakan akses publik terlebih dahulu.
 2. Cari pola yang sudah dikenal, data terstruktur yang diizinkan, atau tautan seperti “Daftar Lelang”, “Pengadaan” dan “Procurement”. Bedakan daftar peluang, berita pemenang, dan pengumuman pembatalan.
 3. Bila halaman memerlukan JavaScript, gunakan browser dalam sesi terisolasi. Batasi kedalaman, waktu, halaman, dan domain yang dikunjungi. Catat jika batas menghentikan penelusuran.
@@ -47,7 +51,9 @@ InJourney Airports menyediakan PDF melalui tautan sementara. Pekerja menyimpan t
 
 UI, PAL Jaya, dan Lamong Energi memuat bagian daftar berikutnya melalui formulir publik. Pekerja memeriksa tujuan, posisi awal, dan ukuran halaman sebelum mengirim permintaan. Bagian yang digabungkan dihitung sebagai satu halaman pada laporan. Di Universitas Terbuka, penolakan permintaan data oleh server membatalkan konfirmasi daftar kosong meskipun halaman awal memberikan HTTP 200.
 
-Pada tabel dan daftar artikel, pekerja mendahulukan lima baris pertama, lalu detail yang belum terbaca. Jika ada lebih dari 75 baris yang belum terbaca, 15 teratas tetap diprioritaskan dan titik awal sisanya bergeser 20 baris tiap siklus. Detail tersimpan mendapat giliran diperiksa ulang setiap delapan siklus (sekitar dua hari). Paket yang akan atau sedang membuka pendaftaran selalu masuk antrean baca. Jika pengambilan gagal, detail yang sudah tersimpan tetap tersedia. Urutan hasil mengikuti portal.
+Pada tabel dan daftar artikel, pekerja mendahulukan lima baris pertama dan lima detail yang belum terbaca. Setiap delapan siklus (sekitar dua hari), hingga tiga detail lama mendapat giliran sebelum sisa antrean yang belum terbaca. Giliran ini berputar agar perubahan pada paket lama tetap bisa ditemukan saat antrean panjang. Batas waktu dan jumlah permintaan dapat menunda pemeriksaan sebagian paket.
+
+Jika ada lebih dari 75 baris yang belum terbaca, 15 teratas tetap diprioritaskan dan titik awal sisanya bergeser 20 baris tiap siklus. Paket yang akan atau sedang membuka pendaftaran selalu masuk antrean baca. Jika pengambilan gagal, detail yang sudah tersimpan tetap tersedia. Urutan hasil mengikuti portal.
 
 UM dan UNS mengganti tautan detail setiap kali daftar dimuat. Pekerja memakai judul pada daftar dan, untuk UM, tanggal “Mulai” agar tender ulang tetap terpisah. UNS mencantumkan batas pendaftaran di kolom “Terakhir Pendaftaran”. Pada tautan detail Unpad, angka acak setelah ID paket diabaikan saat membandingkan identitas.
 
