@@ -33,6 +33,32 @@ Tidak ada akun vendor saat awal proyek. Gunakan simulasi untuk pengujian login. 
 
 ## 4. Jalankan siklus enam jam
 
+`make autofetch` membaca ulang Excel saat mulai dan memeriksa antrean setiap 30 detik. Lihat `make coverage` untuk hasil terakhir tiap sumber. Jika layanan systemd terpasang, `journalctl --user -u eproc-autofetch.service` menampilkan host, status HTTP halaman awal, hasil pembacaan, dan jumlah paket. HTTP 200 bisa berisi halaman verifikasi atau kerangka aplikasi yang belum memuat daftar.
+
+Pengadaan.com, InJourney Airports, PLN, dan Vale menggunakan umpan JSON publik hingga lima halaman per daftar. PLN memiliki daftar KHS dan non-KHS. Jika satu daftar gagal, paket yang sudah terbaca tetap disimpan dengan status `partial`. Vale perlu mengembalikan `List: []` dan `Count: 0` untuk mengonfirmasi daftar kosong.
+
+Untuk ANTAM, pekerja membaca [Pengumuman Tender](https://eproc.antam.com/escmextranet/eprocannounce.aspx) dari portal vendor resmi tanpa meneruskan sesi pengguna. Daftar kosong hanya terkonfirmasi jika bagian lelang dan prakualifikasi sama-sama menyatakan tidak ada data. ANTAM menyebutkan bahwa sebagian lelang tidak diumumkan di situs itu.
+
+Pengadaan.com menampilkan hingga 50 baris per halaman. Pekerja mencocokkan ID dan judul sebelum mengambil metode dan lokasi dari detail. InJourney Airports menyediakan PDF melalui tautan sementara. Pekerja menyimpan teks yang terbaca dan memakai alamat daftar sebagai tautan tetap. Kedua sumber ini dibatasi hingga 30 permintaan detail dalam 90 detik setelah proses pengambilan dimulai. Sebagian arsip dan lampiran masih bisa terlewat.
+
+UI, PAL Jaya, dan Lamong Energi memuat bagian daftar berikutnya melalui formulir publik. Pekerja memeriksa tujuan, posisi awal, dan ukuran halaman sebelum mengirim permintaan. Bagian yang digabungkan dihitung sebagai satu halaman pada laporan. Di Universitas Terbuka, penolakan permintaan data oleh server membatalkan konfirmasi daftar kosong meskipun halaman awal memberikan HTTP 200.
+
+Pada tabel UM, UNJ, dan UNP dengan lebih dari 80 baris, pekerja mendahulukan lima baris pertama. Setelah itu, posisi awal pemeriksaan detail bergeser 20 baris setiap enam jam. Urutan hasil tetap mengikuti portal. Status `partial` tetap berlaku bila pemeriksaan kali ini tidak menjangkau semua detail.
+
+Untuk KAI, pekerja membaca hingga lima halaman dari daftar pengadaan daring, masing-masing maksimal 100 baris. Nomor pengadaan membedakan paket dengan judul yang sama. Jika daftar tidak terbaca, pekerja mencoba halaman JavaScript. Untuk Bank Jatim, pekerja dapat memakai arsip resmi tahun berjalan jika daftar utama gagal dibaca tanpa sesi pengguna. Pemeriksaan arsip selalu berstatus `partial`.
+
+MRT Jakarta menggunakan formulir publik dengan batas lima halaman berisi 36 kartu per halaman. Pekerja membuang parameter sesi dari tautan detail. Untuk Bank NTB Syariah, pekerja membaca hingga lima halaman berisi 50 artikel per halaman dan menyimpan tautan PDF yang tersedia. Pelindo menggunakan permintaan daftar tahun berjalan dari browser dengan batas 50 baris. Ketiga sumber tetap parsial selama detail atau arsip belum terverifikasi.
+
+Ancol diperiksa berdasarkan jumlah paket dan kelengkapan jadwal dari daftar publik. Untuk kontrak UNAIR tanpa kode, tahun anggaran, pemenang, dan harga kontrak ikut membedakan paket. Waktu KBI tanpa zona waktu disimpan dalam deskripsi.
+
+### OCR lokal untuk pengumuman hasil pindai
+
+Untuk mengaktifkan OCR, simpan [model bahasa Indonesia Tesseract](https://github.com/tesseract-ocr/tessdata_fast/blob/main/ind.traineddata) sebagai `~/.local/share/eproc/tessdata/ind.traineddata` pada akun yang menjalankan layanan. Model yang diuji memiliki SHA-256 `69786901da87ab8766c1ea7fbb10b28f2110c14da3f6c8f2735df131fba95d88`. Model tidak disertakan dalam repositori.
+
+PyMuPDF menggunakan model lokal untuk halaman tanpa teks pada tiga halaman pertama PDF serta gambar JPEG pengumuman PHC. Hasil diawali `[OCR]`. Periksa nomor, tanggal, dan jumlah uang pada dokumen asli. Tanpa model, dokumen hasil pindai yang tidak terbaca tetap dilaporkan sebagai parsial.
+
+Pada beberapa tabel JavaScript, pekerja memilih ukuran halaman terbesar hingga 100 baris. Untuk satu tabel DataTables publik dengan tombol lokal, pekerja dapat membaca hingga lima halaman dan berhenti jika halaman berulang. Jika masih ada halaman lanjutan atau detail yang belum terbaca, hasil tetap `partial`. Bila portal hanya menyediakan dialog, tautan sumber mengarah ke daftar tempat judul ditemukan.
+
 - Jadwalkan per sumber dengan waktu mulai yang tersebar. Kunci pekerjaan per sumber agar dua siklus tidak menulis bersamaan.
 - Ikuti halaman berikutnya sampai selesai. Deteksi halaman berulang dan simpan posisi lanjut jika proses terputus.
 - Simpan paket dari daftar sebelum memproses detail. Ambil detail baru, berubah, belum lengkap, atau perlu pemeriksaan ulang menjelang tenggat.
