@@ -430,7 +430,9 @@ def _check(
         ):
             return result
         if session.initial.url == feeds.MRT and (
-            result := feeds.mrt_announcements(session.initial, session.resource)
+            result := feeds.mrt_announcements(
+                session.initial, session.resource, session.fetch
+            )
         ):
             return result
         if session.initial.url == feeds.NTB and (

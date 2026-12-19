@@ -559,7 +559,20 @@ def ancol_announcements(resource: Callable) -> CheckResult | None:
     )
 
 
-def mrt_announcements(initial: Document, resource: Callable) -> CheckResult | None:
+def _mrt_login_only(url: str, fetch: Callable) -> bool:
+    try:
+        doc = fetch(url)
+    except FetchError:
+        return False
+    return (
+        doc.status == 200
+        and "silahkan login untuk melihat detail pengadaan" in doc.text.casefold()
+    )
+
+
+def mrt_announcements(
+    initial: Document, resource: Callable, fetch: Callable | None = None
+) -> CheckResult | None:
     token = _document(initial.text).css_first('meta[name="csrf-token"]')
     if not token or not token.attributes.get("content"):
         return None
@@ -636,12 +649,22 @@ def mrt_announcements(initial: Document, resource: Callable) -> CheckResult | No
         if number >= last or number == data.get("maxpage"):
             break
     if items:
+        # Every detail uses one template, so three samples show whether it is locked.
+        samples = list(items)[:: max(1, len(items) // 3)][:3]
+        locked = fetch is not None and all(
+            _mrt_login_only(url, fetch) for url in samples
+        )
+        if locked:
+            for item in items.values():
+                item.detail_status = "access_required"
         return CheckResult(
             status="partial",
             items=list(items.values()),
             pages=pages,
             list_url=MRT,
-            reason="Kartu publik MRT terbaca. Detail dan arsip belum lengkap.",
+            reason="Seluruh kartu publik terbaca. Detail hanya tersedia setelah login."
+            if locked
+            else "Kartu publik MRT terbaca. Detail dan arsip belum lengkap.",
         )
     return None
 

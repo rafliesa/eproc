@@ -561,6 +561,38 @@ def test_iom_details_leave_out_contact_persons():
     assert "for Medan" in item.description and "Budi" not in item.description
 
 
+def test_mrt_marks_login_only_details_after_sampling():
+    import json
+
+    from app.scraping import feeds
+
+    initial = Document(
+        feeds.MRT, b'<meta name="csrf-token" content="test">', "text/html"
+    )
+
+    def resource(method, url, body, headers):
+        html = "".join(
+            f'<a href="/announcement/detail/{n}"><div class="pi-card-title">Pengadaan rel {n}</div></a>'
+            for n in range(9)
+        )
+        return Document(
+            url, json.dumps({"html": html, "maxpage": 1}).encode(), "text/html"
+        )
+
+    opened = []
+
+    def fetch(url):
+        opened.append(url)
+        return Document(
+            url, b"Silahkan login untuk melihat detail pengadaan", "text/html"
+        )
+
+    result = feeds.mrt_announcements(initial, resource, fetch)
+    assert len(opened) == 3
+    assert {item.detail_status for item in result.items} == {"access_required"}
+    assert "login" in result.reason
+
+
 def test_bank_jatim_public_archive_after_empty_front_page(monkeypatch):
     from datetime import datetime
     from zoneinfo import ZoneInfo
